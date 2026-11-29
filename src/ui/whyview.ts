@@ -1,10 +1,9 @@
-import { meanLength, type Dist, type Summary, type Theory } from '../sim';
-import { KIND_NAMES, describe, fixed, metres } from './format';
+import { MEAN_STICK, type Summary, type Theory } from '../sim';
+import { fixed, metres } from './format';
 
 export interface WhyLane {
   /** What the lane is called on the page, such as "1,000 runs". */
   label: string;
-  dist: Dist;
   target: number;
   summary: Summary;
   theory: Theory;
@@ -90,19 +89,13 @@ export class WhyView {
       1.04 * Math.max(...lanes.map((l) => Math.max(l.theory.meanTotal, measuredTotal(l))));
     const stickScale =
       1.04 *
-      Math.max(
-        ...lanes.map((l) => Math.max(l.theory.meanCrossing, measuredCross(l), l.theory.meanStick)),
-      );
+      Math.max(...lanes.map((l) => Math.max(l.theory.meanCrossing, measuredCross(l), MEAN_STICK)));
     const pct = (value: number, scale: number) => `${Math.min(100, (100 * value) / scale)}%`;
 
     lanes.forEach((lane, i) => {
       const c = this.columns[i];
-      const { theory, summary, target, dist } = lane;
-      c.title.innerHTML = '';
-      c.title.append(lane.label);
-      const sub = el('small');
-      sub.textContent = `${KIND_NAMES[dist.kind]}: ${describe(dist)}`;
-      c.title.append(sub);
+      const { theory, summary, target } = lane;
+      c.title.textContent = lane.label;
 
       const total = measuredTotal(lane);
       c.totalLabel.innerHTML =
@@ -119,11 +112,11 @@ export class WhyView {
       c.crossBar.style.width = pct(cross, stickScale);
       c.crossTick.style.left = pct(theory.meanCrossing, stickScale);
 
-      c.stickLabel.innerHTML = `<span>An average stick</span><span><b>${fixed(theory.meanStick, 3)} m</b></span>`;
-      c.stickBar.style.width = pct(theory.meanStick, stickScale);
+      c.stickLabel.innerHTML = `<span>An average stick</span><span><b>${fixed(MEAN_STICK, 3)} m</b></span>`;
+      c.stickBar.style.width = pct(MEAN_STICK, stickScale);
 
       c.wald.textContent = has
-        ? `${fixed(summary.meanCount, 3)} sticks × ${metres(meanLength(dist))} = ${fixed(summary.meanCount * meanLength(dist), 3)} m, and the stacks measured ${fixed(summary.meanTotal, 3)} m.`
+        ? `${fixed(summary.meanCount, 3)} sticks × ${metres(MEAN_STICK)} = ${fixed(summary.meanCount * MEAN_STICK, 3)} m, and the stacks measured ${fixed(summary.meanTotal, 3)} m.`
         : '';
     });
   }

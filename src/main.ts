@@ -1,17 +1,13 @@
 import './styles.css';
 import {
+  LONGEST_STICK,
+  MEAN_STICK,
   advanceTrack,
-  asymptote,
   createTrack,
-  isLattice,
-  longestStick,
-  meanLength,
   record,
   sticksOfRun,
   summarise,
   theoryOf,
-  type Dist,
-  type DistKind,
   type RunResult,
   type Summary,
   type Theory,
@@ -20,7 +16,7 @@ import {
 import { buildControls } from './ui/controls';
 import { CLASSIC_SD, DigitsView } from './ui/digitsview';
 import { ExplorerView } from './ui/explorerview';
-import { LANE_WORDS, fixed, int, list, metres, nameCount, plural } from './ui/format';
+import { fixed, int, list, metres, nameCount, plural } from './ui/format';
 import { LANE_HISTORY, LaneView, type LaneFrame } from './ui/laneview';
 import { ProofView } from './ui/proofview';
 import { RaceView } from './ui/raceview';
@@ -33,7 +29,6 @@ import {
   VISIBLE_RUNS,
   cloneState,
   decodeState,
-  defaultDist,
   encodeState,
   type AppState,
 } from './ui/state';
@@ -50,7 +45,8 @@ let state: AppState = decodeState(window.location.search);
 let palette = readPalette();
 
 let tracks: Track[] = [];
-let theories: Theory[] = [];
+/** Exact values for the current target, the same for every lane. */
+let theory: Theory = theoryOf(state.target);
 /** Runs finished on the shared clock. A lane takes part until its own budget is used up. */
 let runsDone = 0;
 /** The run being stacked: a stick list per lane still running, null for lanes that are done. */
@@ -76,13 +72,7 @@ const seedInput = $<HTMLInputElement>('seed');
 const rateOutput = $('rate');
 const clockLine = $('clock');
 
-const laneViews = [0, 1, 2].map(
-  (i) =>
-    new LaneView(i, (kind: DistKind) => {
-      state.lanes[i] = defaultDist(kind, meanLength(state.lanes[i]));
-      changed(true);
-    }),
-);
+const laneViews = [0, 1, 2].map((i) => new LaneView(i));
 $('lanes').append(...laneViews.map((view) => view.root));
 
 const raceView = new RaceView($<HTMLCanvasElement>('race-canvas'));
@@ -142,8 +132,8 @@ function commit(): void {
 function layStick(): boolean {
   if (allDone()) return true;
   if (!pending) {
-    pending = state.lanes.map((dist, i) =>
-      runsDone < state.budgets[i] ? sticksOfRun(dist, state.target, state.seed, runsDone) : null,
+    pending = state.budgets.map((budget) =>
+      runsDone < budget ? sticksOfRun(state.target, state.seed, runsDone) : null,
     );
     shown = 0;
   }
@@ -166,13 +156,7 @@ function runTo(upTo: number, budgetMs = Infinity): number {
   while (runsDone < goal) {
     const next = Math.min(goal, runsDone + 512);
     for (let i = 0; i < 3; i++) {
-      advanceTrack(
-        tracks[i],
-        state.lanes[i],
-        state.target,
-        state.seed,
-        Math.min(next, state.budgets[i]),
-      );
+      advanceTrack(tracks[i], state.target, state.seed, Math.min(next, state.budgets[i]));
     }
     runsDone = next;
     if (performance.now() - started > budgetMs) break;
@@ -184,9 +168,9 @@ function runTo(upTo: number, budgetMs = Infinity): number {
 }
 
 function reset(): void {
-  tracks = state.lanes.map(() => createTrack());
-  theories = state.lanes.map((dist) => theoryOf(dist, state.target));
-  recent = state.lanes.map(() => ({ upTo: -1, stacks: [] }));
+  tracks = state.budgets.map(() => createTrack());
+  theory = theoryOf(state.target);
+  recent = state.budgets.map(() => ({ upTo: -1, stacks: [] }));
   runsDone = 0;
   pending = null;
   shown = 0;
@@ -204,10 +188,7 @@ function reset(): void {
 
 /** Top of the lanes' scale: the target plus room for the longest stick, within reason. */
 function scaleMax(): number {
-  const longest = Math.max(
-    ...state.lanes.map((dist) => Math.min(longestStick(dist), 4 * meanLength(dist))),
-  );
-  return state.target + Math.min(state.target, Math.max(0.25 * state.target, longest));
+  return state.target + Math.min(state.target, Math.max(0.25 * state.target, LONGEST_STICK));
 }
 
 /** The latest finished stacks of a lane, laid out again from their run numbers. */
@@ -218,7 +199,7 @@ function recentStacks(lane: number): number[][] {
     cache.upTo = upTo;
     cache.stacks = [];
     for (let run = upTo - 1; run >= 0 && cache.stacks.length <= LANE_HISTORY; run--) {
-      cache.stacks.push(sticksOfRun(state.lanes[lane], state.target, state.seed, run));
+      cache.stacks.push(sticksOfRun(state.target, state.seed, run));
     }
   }
   return cache.stacks;
@@ -235,79 +216,34 @@ function decimalsFor(runs: number): number {
 
 // Page furniture
 
-const sameDist = () =>
-  state.lanes.every((dist) => JSON.stringify(dist) === JSON.stringify(state.lanes[0]));
-
 function laneNames(): string[] {
-  if (new Set(state.budgets).size === 3) {
-    return state.budgets.map((budget) => `the ${int(budget)}-run lane`);
-  }
-  const distinct = new Set(state.lanes.map((dist) => dist.kind)).size === 3;
-  return state.lanes.map((dist, i) => (distinct ? LANE_WORDS[dist.kind] : `lane ${i + 1}`));
-}
-
-function spreadOf(lane: number): number {
-  return Math.sqrt(theories[lane].varCount / state.budgets[lane]);
+  const distinct = new Set(state.budgets).size === 3;
+  return state.budgets.map((budget, i) =>
+    distinct ? `the ${int(budget)}-run lane` : `lane ${i + 1}`,
+  );
 }
 
 function updateVerdict(): void {
   const sums = summaries();
-  const exact = nameCount(theories[0].meanCount);
-  const line = $('verdict-line');
-  const detail = $('verdict-detail');
-
-  if (sameDist() && new Set(state.budgets).size === 3) {
-    // One experiment read off at three run counts.
-    const order = [0, 1, 2].sort((a, b) => state.budgets[a] - state.budgets[b]);
-    const parts = order
-      .filter((i) => sums[i].runs > 0)
-      .map((i, k) => {
-        const budget = state.budgets[i];
-        const value = fixed(sums[i].meanCount, decimalsFor(sums[i].runs));
-        return sums[i].runs >= budget
-          ? `after ${plural(budget, 'run')}${k === 0 ? ' the average was' : ' it was'} ${value}`
-          : `after ${int(sums[i].runs)} of ${int(budget)} runs it stands at ${value}`;
-      });
-    const text = parts.length > 0 ? list(parts) : 'no finished runs yet';
-    line.textContent = `${text.charAt(0).toUpperCase()}${text.slice(1)}; the exact value is ${exact}.`;
-    const spreads = order.map(
-      (i) =>
-        `±${fixed(spreadOf(i), Math.max(2, decimalsFor(state.budgets[i])))} for ${int(state.budgets[i])}`,
-    );
-    detail.textContent =
-      theories[0].varCount > 0
-        ? `These are the same runs: the short lane is the beginning of the long one. How far an average typically lands from the exact value depends on the number of runs: ${list(spreads)}. A lane with few runs can land close by luck or well off; New seed deals again and shows both.`
-        : 'These are the same runs: the short lane is the beginning of the long one. With every stick the same length there is no luck in it, and every lane is exact from the first run.';
-    return;
-  }
-
-  const names = laneNames();
-  const exacts = list(theories.map((theory) => nameCount(theory.meanCount)));
-  const naive = state.lanes.map((dist) => state.target / meanLength(dist));
-  const sameGuess = naive.every((value) => Math.abs(value - naive[0]) < 1e-9);
-  const guess = sameGuess
-    ? `Dividing the target by the average stick would give ${fixed(naive[0], 2).replace(/\.?0+$/, '')} in every lane.`
-    : `Dividing the target by the average stick would give ${list(naive.map((value) => fixed(value, 2)))}.`;
-  if (runsDone === 0) {
-    line.textContent = 'No finished runs yet.';
-    detail.textContent = `The exact averages for these three lanes are ${exacts}. ${guess}`;
-    return;
-  }
-  const parts = sums.map(
-    (s, i) => `${fixed(s.meanCount, 2)}${i === 0 ? ' sticks' : ''} in ${names[i]}`,
+  // One experiment read off at three run counts, shortest first.
+  const order = [0, 1, 2].sort((a, b) => state.budgets[a] - state.budgets[b]);
+  const parts = order
+    .filter((i) => sums[i].runs > 0)
+    .map((i, k) => {
+      const budget = state.budgets[i];
+      const value = fixed(sums[i].meanCount, decimalsFor(sums[i].runs));
+      return sums[i].runs >= budget
+        ? `after ${plural(budget, 'run')}${k === 0 ? ' the average was' : ' it was'} ${value}`
+        : `after ${int(sums[i].runs)} of ${int(budget)} runs it stands at ${value}`;
+    });
+  const text = parts.length > 0 ? list(parts) : 'no finished runs yet';
+  $('verdict-line').textContent =
+    `${text.charAt(0).toUpperCase()}${text.slice(1)}; the exact value is ${nameCount(theory.meanCount)}.`;
+  const spreads = [...new Set(order.map((i) => state.budgets[i]))].map(
+    (budget) => `±${Number(Math.sqrt(theory.varCount / budget).toPrecision(2))} for ${int(budget)}`,
   );
-  line.textContent = `After ${plural(runsDone, 'run')} the average is ${list(parts)}.`;
-  const beyond = theories.filter((theory, i) => theory.meanCount > naive[i] + 1e-9).length;
-  const why =
-    beyond === 3
-      ? 'All three need more than that, because a run only stops once it is past the target'
-      : beyond === 0
-        ? 'None of these lanes needs more than that'
-        : `${beyond === 1 ? 'One lane needs' : 'Two lanes need'} more than that`;
-  detail.textContent =
-    `Exact values: ${exacts}. ${guess} ${why}: the stacks end at ` +
-    `${list(sums.map((s) => `${fixed(s.meanTotal, 2)} m`))} on average, and the stick that crosses the line averages ` +
-    `${list(sums.map((s) => `${fixed(s.meanLast, 2)} m`))}.`;
+  $('verdict-detail').textContent =
+    `These are the same runs: a shorter lane is the beginning of a longer one. How far an average typically lands from the exact value depends on the number of runs: ${list(spreads)}. A lane with few runs can land close by luck or well off; New seed deals again and shows both.`;
 }
 
 function updateText(): void {
@@ -327,9 +263,8 @@ function updateText(): void {
   }
   if (document.activeElement !== seedInput) seedInput.value = String(state.seed);
   laneViews.forEach((view, i) => view.updateText(frameOf(i)));
-  $('race-caption').textContent = sameDist()
-    ? 'Running average against the number of runs. The posts mark where each lane stops; the shaded funnel is the exact value ± 2 standard errors.'
-    : 'Running average against the number of runs. The posts mark where each lane stops; the dashed lines are the exact values.';
+  $('race-caption').textContent =
+    'Running average against the number of runs. The posts mark where each lane stops; the shaded funnel is the exact value ± 2 standard errors.';
   updateVerdict();
 }
 
@@ -339,7 +274,6 @@ function frameOf(lane: number): LaneFrame {
   const top = live ?? stacks[0] ?? null;
   const tally = tracks[lane].tally;
   return {
-    dist: state.lanes[lane],
     target: state.target,
     yMax: scaleMax(),
     top,
@@ -349,62 +283,41 @@ function frameOf(lane: number): LaneFrame {
     budget: state.budgets[lane],
     meanCount: tally.runs > 0 ? tally.sumCount / tally.runs : NaN,
     decimals: decimalsFor(tally.runs),
-    theory: theories[lane],
+    theory,
   };
 }
 
 function updatePanels(): void {
   panelsDirty = false;
   const sums = summaries();
+  const labels = state.budgets.map((budget) => plural(budget, 'run'));
   raceView.draw(
-    tracks.map((track, i) => ({ track, budget: state.budgets[i], theory: theories[i] })),
+    tracks.map((track, i) => ({ track, budget: state.budgets[i], theory })),
     palette,
   );
   whyView.update(
-    state.lanes.map((dist, i) => ({
-      label: plural(state.budgets[i], 'run'),
-      dist,
-      target: state.target,
-      summary: sums[i],
-      theory: theories[i],
-    })),
+    sums.map((summary, i) => ({ label: labels[i], target: state.target, summary, theory })),
   );
   settleView.update(
-    state.lanes.map((dist, i) => ({
-      label: plural(state.budgets[i], 'run'),
-      dist,
-      track: tracks[i],
-      summary: sums[i],
-      theory: theories[i],
-    })),
+    sums.map((summary, i) => ({ label: labels[i], track: tracks[i], summary, theory })),
     palette,
   );
   $('why-summary').textContent = whySummary(sums);
+  const longest = state.budgets.indexOf(lastRun());
+  proofView.setRuns(
+    state.target === 1 ? tracks[longest].tally.hist : null,
+    tracks[longest].tally.runs,
+  );
 }
 
 function whySummary(sums: Summary[]): string {
   if (runsDone === 0) return '';
   const names = laneNames();
-  const first = `The stacks ended ${list(sums.map((s, i) => `${fixed(s.meanOvershoot, 2)} m above the target in ${names[i]}`))}.`;
-  if (sameDist()) {
-    const ratio = theories[0].meanCrossing / meanLength(state.lanes[0]);
-    return ratio > 1.0005
-      ? `${first} In theory the overshoot is ${fixed(theories[0].meanOvershoot, 3)} m and the crossing stick is ${fixed((ratio - 1) * 100, 0)}% longer than an average stick.`
-      : `${first} With every stick the same length there is nothing for the line to pick out, and the crossing stick is an ordinary one.`;
-  }
-  const longer = state.lanes
-    .map((dist, i) => ({ i, ratio: theories[i].meanCrossing / meanLength(dist) }))
-    .filter((entry) => entry.ratio > 1.0005);
-  const second =
-    longer.length === 0
-      ? 'With every stick the same length there is nothing for the line to pick out, and the crossing stick is an ordinary one.'
-      : `In theory the crossing stick is ${list(
-          longer.map(
-            (entry) =>
-              `${fixed((entry.ratio - 1) * 100, 0)}% longer than an average stick in ${names[entry.i]}`,
-          ),
-        )}.`;
-  return `${first} ${second}`;
+  const ratio = theory.meanCrossing / MEAN_STICK;
+  return (
+    `The stacks ended ${list(sums.map((s, i) => `${fixed(s.meanOvershoot, 2)} m above the target in ${names[i]}`))}. ` +
+    `In theory the overshoot is ${fixed(theory.meanOvershoot, 3)} m and the crossing stick is ${fixed((ratio - 1) * 100, 0)}% longer than an average stick.`
+  );
 }
 
 function changed(model: boolean): void {
@@ -447,68 +360,31 @@ const exploreStatus = $('explorer-status');
 
 function startExplorer(): void {
   exploreId += 1;
-  // Lanes that share a distribution share a curve.
-  const seen = new Map<string, number>();
-  state.lanes.forEach((dist, i) => {
-    const key = JSON.stringify(dist);
-    if (!seen.has(key)) seen.set(key, i);
-  });
-  const lanes = [...seen.values()];
-  const dists = lanes.map((i) => state.lanes[i]);
-  explorerView.setLanes(dists, lanes, state.target);
-  $('explorer-summary').textContent = explorerSummary();
+  explorerView.restart(state.target);
   exploreStatus.textContent = 'Simulating…';
   exploreWorker ??= spawn();
   exploreWorker.onmessage = (event: MessageEvent<BulkReply>) => {
     const reply = event.data;
     if (reply.type !== 'explore' || reply.id !== exploreId) return;
-    explorerView.addPoint(reply.lane, { target: reply.target, mean: reply.mean, se: reply.se });
+    explorerView.addPoint({ target: reply.target, mean: reply.mean, se: reply.se });
     if (reply.done) {
-      exploreStatus.textContent = `${int(EXPLORE_TARGETS.length * dists.length)} simulated points, seed ${state.seed}.`;
+      exploreStatus.textContent = `${int(EXPLORE_TARGETS.length)} simulated points, seed ${state.seed}.`;
     }
   };
   post(exploreWorker, {
     type: 'explore',
     id: exploreId,
     seed: state.seed,
-    lanes: dists,
     targets: EXPLORE_TARGETS,
     runs: EXPLORE_RUNS,
   });
 }
 
-/** Sliders fire many times a second; the curves are recomputed once they come to rest. */
+/** Sliders fire many times a second; the points are simulated once they come to rest. */
 function scheduleExplorer(): void {
   if (!exploreSeen) return;
   window.clearTimeout(exploreTimer);
   exploreTimer = window.setTimeout(startExplorer, 250);
-}
-
-function explorerSummary(): string {
-  const same = sameDist();
-  const distinct = new Set(state.lanes.map((dist) => dist.kind)).size === 3;
-  const sentences = (same ? [state.lanes[0]] : state.lanes).map((dist: Dist, i) => {
-    const name = same
-      ? 'All three lanes'
-      : distinct
-        ? `T${LANE_WORDS[dist.kind].slice(1)}`
-        : `Lane ${i + 1}`;
-    if (dist.kind === 'fixed') {
-      return `${name}: a staircase, one more stick every ${metres(dist.length)}.`;
-    }
-    if (isLattice(dist)) {
-      return `${name}: steps wherever some mix of the two lengths adds up to the target.`;
-    }
-    const line = asymptote(dist);
-    const formula = `${fixed(line.slope, 2)}t + ${fixed(line.intercept, 3)}`;
-    if (dist.kind === 'exponential')
-      return `${name}: the straight line ${formula} from the very start.`;
-    if (dist.kind === 'uniform') {
-      return `${name}: e to the power t/${fixed(dist.max, 2)} up to ${metres(dist.max)} (dotted beyond), then towards the line ${formula} (dashed).`;
-    }
-    return `${name}: a smooth curve towards the line ${formula} (dashed).`;
-  });
-  return sentences.join(' ');
 }
 
 const DIGIT_BUDGET = 200_000_000;

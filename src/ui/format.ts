@@ -1,5 +1,3 @@
-import type { Dist } from '../sim';
-
 const grouped = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
 
 export const int = (value: number) => grouped.format(Math.round(value));
@@ -30,41 +28,6 @@ export function compact(value: number): string {
   if (value >= 1e3) return `${Number((value / 1e3).toPrecision(3))}k`;
   return String(value);
 }
-
-export const KIND_NAMES: Record<Dist['kind'], string> = {
-  uniform: 'Uniform',
-  exponential: 'Exponential',
-  triangular: 'Triangular',
-  twopoint: 'Two lengths',
-  fixed: 'Fixed length',
-};
-
-/** One line that says exactly what a lane draws. */
-export function describe(dist: Dist): string {
-  switch (dist.kind) {
-    case 'uniform':
-      return `evenly between 0 and ${metres(dist.max)}, ${metres(dist.max / 2)} on average`;
-    case 'exponential':
-      return `mostly short, sometimes very long, ${metres(dist.mean)} on average`;
-    case 'triangular':
-      return `between 0 and ${metres(dist.max)}, mostly near the middle, ${metres(dist.max / 2)} on average`;
-    case 'twopoint': {
-      const mean = dist.pShort * dist.short + (1 - dist.pShort) * dist.long;
-      return `${metres(dist.short)} (${Math.round(dist.pShort * 100)}%) or ${metres(dist.long)}, ${metres(mean)} on average`;
-    }
-    case 'fixed':
-      return `every stick exactly ${metres(dist.length)}`;
-  }
-}
-
-/** How a lane is referred to in a sentence. */
-export const LANE_WORDS: Record<Dist['kind'], string> = {
-  uniform: 'the uniform lane',
-  exponential: 'the exponential lane',
-  triangular: 'the triangular lane',
-  twopoint: 'the two-length lane',
-  fixed: 'the fixed-length lane',
-};
 
 /** The theoretical mean count, named where it has a name. */
 export function nameCount(value: number, digits = 4): string {

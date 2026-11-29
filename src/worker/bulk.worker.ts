@@ -1,9 +1,9 @@
 /// <reference lib="webworker" />
-import { countClassic, createRng, createTally, simulateMany, summarise, type Dist } from '../sim';
+import { countClassic, createRng, simulateMany, summarise } from '../sim';
 
 export type BulkRequest =
   | { type: 'digits'; id: number; seed: number; from: number; runs: number }
-  | { type: 'explore'; id: number; seed: number; lanes: Dist[]; targets: number[]; runs: number }
+  | { type: 'explore'; id: number; seed: number; targets: number[]; runs: number }
   | { type: 'cancel'; job: 'digits' | 'explore' };
 
 export type BulkReply =
@@ -20,7 +20,6 @@ export type BulkReply =
   | {
       type: 'explore';
       id: number;
-      lane: number;
       target: number;
       mean: number;
       se: number;
@@ -65,24 +64,20 @@ async function digits(request: Extract<BulkRequest, { type: 'digits' }>): Promis
 }
 
 async function explore(request: Extract<BulkRequest, { type: 'explore' }>): Promise<void> {
-  const { lanes, targets } = request;
+  const { targets } = request;
   for (let k = 0; k < targets.length; k++) {
-    for (let lane = 0; lane < lanes.length; lane++) {
-      if (active.explore !== request.id) return;
-      const rng = createRng(request.seed, EXPLORE_STREAM + lane * 10_000 + k);
-      const tally = simulateMany(lanes[lane], targets[k], rng, request.runs, createTally());
-      const summary = summarise(tally, targets[k]);
-      send({
-        type: 'explore',
-        id: request.id,
-        lane,
-        target: targets[k],
-        mean: summary.meanCount,
-        se: summary.seCount,
-        done: k === targets.length - 1 && lane === lanes.length - 1,
-      });
-      await pause();
-    }
+    if (active.explore !== request.id) return;
+    const rng = createRng(request.seed, EXPLORE_STREAM + k);
+    const summary = summarise(simulateMany(targets[k], rng, request.runs), targets[k]);
+    send({
+      type: 'explore',
+      id: request.id,
+      target: targets[k],
+      mean: summary.meanCount,
+      se: summary.seCount,
+      done: k === targets.length - 1,
+    });
+    await pause();
   }
 }
 

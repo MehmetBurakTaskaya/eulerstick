@@ -2,7 +2,7 @@
   "name": "eulerstick",
   "version": "0.1.0",
   "private": true,
-  "description": "Lay sticks of random length end to end until they pass one metre and count them: an interactive simulator of the stopping count whose average is e, with three length distributions side by side, Wald's identity and the inspection paradox, in the browser.",
+  "description": "Stack sticks of random length until they pass one metre and count them: an interactive simulator of the stopping count whose average is e, with lanes of 10, 1,000 and 100,000 runs, the 1/n! proof, Wald's identity and the inspection paradox, in the browser.",
   "keywords": [
     "simulation",
     "probability",

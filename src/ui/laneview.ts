@@ -1,9 +1,8 @@
-import { DIST_KINDS, matchingDigits, type Dist, type DistKind, type Theory } from '../sim';
-import { KIND_NAMES, describe, fixed, int, metres, nameCount, plural } from './format';
+import { matchingDigits, type Theory } from '../sim';
+import { fixed, int, metres, nameCount, plural } from './format';
 import { fitCanvas, withAlpha, type Palette } from './theme';
 
 export interface LaneFrame {
-  dist: Dist;
   target: number;
   /** Top of the scale in metres, shared by the three lanes. */
   yMax: number;
@@ -45,31 +44,16 @@ function el<K extends keyof HTMLElementTagNameMap>(
 export class LaneView {
   readonly root: HTMLElement;
   private readonly title: HTMLElement;
-  private readonly select: HTMLSelectElement;
-  private readonly what: HTMLElement;
   private readonly runs: HTMLElement;
   private readonly average: HTMLElement;
   private readonly stack: HTMLElement;
   private readonly note: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
 
-  constructor(
-    private readonly index: number,
-    onKind: (kind: DistKind) => void,
-  ) {
+  constructor(private readonly index: number) {
     this.root = el('article', 'lane');
     this.root.style.setProperty('--lane-colour', `var(--lane-${index + 1})`);
-
-    const head = el('div', 'lane-head');
     this.title = el('h2', 'lane-title');
-    const pick = el('label', 'lane-pick');
-    this.select = el('select');
-    this.select.setAttribute('aria-label', `Length distribution of lane ${index + 1}`);
-    for (const kind of DIST_KINDS) this.select.append(new Option(KIND_NAMES[kind], kind));
-    this.select.addEventListener('change', () => onKind(this.select.value as DistKind));
-    pick.append(this.select);
-    this.what = el('p', 'lane-what');
-    head.append(this.title, pick, this.what);
 
     const body = el('div', 'lane-body');
     this.canvas = el('canvas', 'lane-canvas');
@@ -88,15 +72,13 @@ export class LaneView {
     body.append(this.canvas, readouts);
 
     this.note = el('p', 'lane-note');
-    this.root.append(head, body, this.note);
+    this.root.append(this.title, body, this.note);
   }
 
   /** The words around the drawing. They change far less often than the drawing itself. */
   updateText(frame: LaneFrame): void {
-    const { dist, theory, target, budget, runs } = frame;
-    if (this.select.value !== dist.kind) this.select.value = dist.kind;
+    const { theory, target, budget, runs } = frame;
     this.title.textContent = plural(budget, 'run');
-    this.what.textContent = describe(dist);
     this.runs.innerHTML = `${int(runs)} <small>of ${int(budget)}</small>`;
     this.average.textContent = runs > 0 ? fixed(frame.meanCount, frame.decimals) : '–';
 
@@ -105,22 +87,17 @@ export class LaneView {
     const miss = `±${Number(spread.toPrecision(2))}`;
     if (runs >= budget) {
       const off = frame.meanCount - theory.meanCount;
-      // Rounded first: an exact 3 computed as 2.9999999999999 shares no digit with 3.027.
-      const digits = matchingDigits(frame.meanCount, Number(theory.meanCount.toFixed(10)));
+      const digits = matchingDigits(frame.meanCount, theory.meanCount);
       const where =
         Math.abs(off) < 0.5 * Math.pow(10, -frame.decimals)
           ? `right on ${exact}`
-          : `${fixed(Math.abs(off), frame.decimals)} ${off > 0 ? 'above' : 'below'} ${exact.replace('exactly ', '')}`;
+          : `${fixed(Math.abs(off), frame.decimals)} ${off > 0 ? 'above' : 'below'} ${exact}`;
       this.note.innerHTML =
-        `<b>Finished at ${fixed(frame.meanCount, frame.decimals)}</b>, ${where}` +
-        (spread > 0 ? `; ${digits === 1 ? '1 digit agrees' : `${digits} digits agree`}. ` : '. ') +
-        (spread > 0
-          ? `Typical miss with ${plural(budget, 'run')}: ${miss}.`
-          : 'Nothing here is left to chance.');
+        `<b>Finished at ${fixed(frame.meanCount, frame.decimals)}</b>, ${where}; ` +
+        `${digits === 1 ? '1 digit agrees' : `${digits} digits agree`}. ` +
+        `Typical miss with ${plural(budget, 'run')}: ${miss}.`;
     } else {
-      this.note.innerHTML =
-        `Heading for ${exact}. ` +
-        (spread > 0 ? `Typical miss with ${plural(budget, 'run')}: ${miss}.` : '');
+      this.note.innerHTML = `Heading for ${exact}. Typical miss with ${plural(budget, 'run')}: ${miss}.`;
     }
 
     if (!frame.top) {
@@ -143,7 +120,7 @@ export class LaneView {
       `<small>${plural(laid.length, 'stick')}${done ? `, ${fixed(total - target, 2)} m over` : ''}</small>`;
     this.canvas.setAttribute(
       'aria-label',
-      `Lane ${this.index + 1}, ${describe(dist)}: ${int(laid.length)} sticks stacked to ${fixed(total, 2)} metres against a ${metres(target)} target`,
+      `Lane ${this.index + 1}: ${int(laid.length)} sticks stacked to ${fixed(total, 2)} metres against a ${metres(target)} target`,
     );
   }
 

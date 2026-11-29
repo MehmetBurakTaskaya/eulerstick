@@ -92,10 +92,6 @@
           <span class="tries-label">Try</span>
           <button type="button" data-preset="default">10, 1,000 and 100,000 runs</button>
           <button type="button" data-preset="million">Up to a million runs</button>
-          <button type="button" data-preset="cuts">Three ways to cut the sticks</button>
-          <button type="button" data-preset="spread">Three ways to average half a metre</button>
-          <button type="button" data-preset="widths">Uniform sticks, three widths</button>
-          <button type="button" data-preset="tie">A centimetre either side of the tie</button>
           <button type="button" data-preset="half">A half-metre target</button>
           <button type="button" data-preset="long">A ten-metre target</button>
         </div>
@@ -135,8 +131,7 @@
             first. A lane stops when it has done its number of runs. With the same seed the lanes
             are nested: the first 10 runs of every lane are the same 10 runs, and the first 1,000
             runs of the two longer lanes are the same 1,000. So the three averages are one
-            experiment looked at after 10, after 1,000 and after 100,000 runs. A stack that lands
-            exactly on the target has not passed it and gets one more stick.
+            experiment looked at after 10, after 1,000 and after 100,000 runs.
           </p>
         </div>
       </section>
@@ -191,14 +186,34 @@
         <div class="panel-head">
           <h2 id="proof-title">Where the e comes from</h2>
           <p>
-            Take sticks drawn evenly between 0 and 1 m and a target of 1 m. Two sticks are a point
-            in a square, one length along each side, and they still fit under a metre when the point
-            lies below the diagonal: half the square. Three sticks are a point in a cube and fit
-            when it lies in the corner cut off by the plane through three vertices, a pyramid with a
-            sixth of the volume. In general <var>n</var> sticks fit with probability
-            1/<var>n</var>!, and the expected count is the sum of those probabilities.
+            The whole argument is three steps long, for sticks drawn evenly between 0 and 1 m and a
+            target of 1 m.
           </p>
         </div>
+        <ol class="steps">
+          <li>
+            The chance that the first <var>n</var> sticks have still not passed one metre is
+            1/<var>n</var>!. Two sticks are a point in a square, one length along each side, and
+            they fit when the point lies under the diagonal: half the square. Three sticks are a
+            point in a cube and fit when it lies in the corner cut off by the plane through three
+            vertices: a pyramid with a sixth of the volume. Each further stick divides the chance by
+            the next whole number.
+          </li>
+          <li>
+            The expected number of sticks is the sum of those chances over
+            <var>n</var> = 0, 1, 2, …, because the run needs a stick number <var>n</var> + 1 exactly
+            when the first <var>n</var> have not passed.
+          </li>
+          <li>That sum is the series for e:</li>
+        </ol>
+        <p
+          class="formula"
+          role="math"
+          aria-label="Expected number of sticks equals one plus one plus one over two factorial plus one over three factorial plus one over four factorial and so on, which equals e, about 2.71828"
+        >
+          E[<var>N</var>] = 1 + 1 + <span class="frac">1/2!</span> +
+          <span class="frac">1/3!</span> + <span class="frac">1/4!</span> + … = e = 2.71828…
+        </p>
         <div class="panel-controls">
           <button class="primary" id="proof-more" type="button">Drop 500 more points</button>
           <button id="proof-clear" type="button">Clear</button>
@@ -224,16 +239,15 @@
           <div class="proof-sum">
             <table id="proof-table">
               <caption>
-                Chance that the first
-                <var>n</var>
-                sticks still fit
+                The series term by term, beside what was measured
               </caption>
               <thead>
                 <tr>
                   <th scope="col"><var>n</var></th>
-                  <th scope="col">exact</th>
-                  <th scope="col">value</th>
-                  <th scope="col">in these points</th>
+                  <th scope="col">chance <var>n</var> sticks have not passed</th>
+                  <th scope="col">sum so far</th>
+                  <th scope="col">share of these points</th>
+                  <th scope="col">share of runs needing more than <var>n</var></th>
                 </tr>
               </thead>
               <tbody></tbody>
@@ -248,12 +262,11 @@
         <div class="panel-head">
           <h2 id="explorer-title">Move the target</h2>
           <p>
-            The expected count for every target from 0 to 10 m, one curve per lane, computed from
-            the formulas and not from the runs. The dots are simulated,
-            <span id="explorer-runs"></span> runs each. For uniform sticks up to 1 m the curve is
-            e<sup><var>t</var></sup> as far as one metre, leaves it there with a visible corner, and
-            then settles onto the straight line 2<var>t</var> + 2/3 so quickly that by three metres
-            the two cannot be told apart.
+            The expected count for every target from 0 to 10 m, computed from the formulas and not
+            from the runs. The dots are simulated, <span id="explorer-runs"></span> runs each. The
+            curve is e<sup><var>t</var></sup> as far as one metre, leaves it there with a visible
+            corner, and then settles onto the straight line 2<var>t</var> + 2/3 so quickly that by
+            three metres the two cannot be told apart.
           </p>
         </div>
         <div class="panel-controls">
@@ -270,7 +283,12 @@
           ></canvas>
         </div>
         <p class="chart-readout" id="explorer-readout" aria-live="off"></p>
-        <p class="panel-summary" id="explorer-summary"></p>
+        <p class="panel-summary">
+          Solid: the exact expected count. Dashed: the line 2<var>t</var> + 2/3. Dotted: e<sup
+            ><var>t</var></sup
+          >
+          carried on past one metre. Dots: simulation.
+        </p>
       </section>
 
       <section class="panel digits" id="digits" aria-labelledby="digits-title">
@@ -278,9 +296,9 @@
           <h2 id="digits-title">A very slow way to compute e</h2>
           <p>
             If the average count is e, then counting sticks is a way to compute e. Here a background
-            thread does nothing else: uniform sticks up to 1 m, a 1 m target, millions of runs. The
-            error of an average shrinks like one over the square root of the number of runs, so
-            every further correct digit costs a hundred times the work of the one before.
+            thread does nothing else: a 1 m target and millions of runs. The error of an average
+            shrinks like one over the square root of the number of runs, so every further correct
+            digit costs a hundred times the work of the one before.
           </p>
         </div>
         <div class="panel-controls">
@@ -329,19 +347,14 @@
             <h3>The rule</h3>
             <p>
               Sticks <var>X</var><sub>1</sub>, <var>X</var><sub>2</sub>, … are drawn independently
-              from one distribution of lengths. <var>S</var><sub>n</sub> is the total of the first
+              and evenly between 0 and 1 m. <var>S</var><sub>n</sub> is the total of the first
               <var>n</var>, and the count for a target <var>t</var> is the first <var>n</var> at
-              which the stack is strictly taller than the target:
+              which the stack is taller than the target:
             </p>
             <p class="equation">
               <var>N</var> = min { <var>n</var> : <var>S</var><sub>n</sub> &gt; <var>t</var> }
             </p>
-            <p>
-              A stack that lands exactly on the target has not passed it. That never happens with
-              continuous lengths and decides everything with fixed ones: two sticks of exactly half
-              a metre reach one metre without passing it, so that lane always needs three.
-            </p>
-            <h3>Uniform sticks up to 1 m</h3>
+            <h3>Why e</h3>
             <p>
               The first <var>n</var> sticks fit under a target <var>x</var> ≤ 1 with the volume of a
               corner of the <var>n</var>-dimensional cube:
@@ -384,30 +397,18 @@
               − <var>k</var>)<sup>k</sup> e<sup>t − k</sup> / <var>k</var>!
             </p>
             <p>
-              For example <var>m</var>(2) = e² − e ≈ 4.671. For a long target every renewal process
-              with a spread-out length distribution approaches a straight line,
+              For example <var>m</var>(2) = e² − e ≈ 4.671. For a long target the count approaches a
+              straight line,
             </p>
             <p class="equation">
               <var>m</var>(<var>t</var>) → <var>t</var>/<var>μ</var> + E[<var>X</var>²] /
-              (2<var>μ</var>²), &nbsp; here 2<var>t</var> + 2/3
+              (2<var>μ</var>²) = 2<var>t</var> + 2/3
             </p>
             <p>
-              where <var>μ</var> is the mean stick. The first term is the guess everybody makes. The
-              second is what the guess leaves out.
-            </p>
-            <h3>The other distributions</h3>
-            <p>
-              <strong>Exponential</strong>, mean <var>μ</var>: the stick ends form a Poisson
-              process, so <var>N</var> − 1 is a Poisson count with mean <var>t</var>/<var>μ</var>
-              and E[<var>N</var>] = 1 + <var>t</var>/<var>μ</var> exactly, for every target.
-              <strong>Fixed</strong> length <var>c</var>: <var>N</var> = ⌊<var>t</var>/<var>c</var>⌋
-              + 1 every time. <strong>Triangular</strong> on (0, <var>W</var>), symmetric: such a
-              stick is two uniform sticks of up to <var>W</var>/2 glued together, so its tail
-              probabilities are every second one of the uniform case. <strong>Two lengths</strong>:
-              a sum over the binomial number of short sticks. For uniform sticks beyond a few metres
-              the alternating sum above cancels badly, so the page integrates the distribution
-              function of the stack's height piece by piece instead; the tests check that the two
-              agree.
+              where <var>μ</var> = 1/2 is the mean stick. The first term is the guess everybody
+              makes. The second is what the guess leaves out. Beyond a few metres the alternating
+              sum cancels badly, so the page integrates the distribution function of the stack’s
+              height piece by piece instead; the tests check that the two agree.
             </p>
           </div>
           <div>
@@ -415,34 +416,33 @@
             <p>Wald’s identity holds for any stopping rule that does not look into the future:</p>
             <p class="equation">E[<var>S</var><sub>N</sub>] = E[<var>N</var>] · E[<var>X</var>]</p>
             <p>
-              With uniform sticks and a 1 m target the stacks end at e/2 ≈ 1.359 m on average, an
-              overshoot of 0.359 m. Read the other way round, the identity is the answer to “why not
-              two”: the mean count is the mean finished length divided by the mean stick, and the
-              finished length is the target plus the overshoot, never the target itself.
+              With a 1 m target the stacks end at e/2 ≈ 1.359 m on average, an overshoot of 0.359 m.
+              Read the other way round, the identity is the answer to “why not two”: the mean count
+              is the mean finished length divided by the mean stick, and the finished length is the
+              target plus the overshoot, never the target itself.
             </p>
             <h3>The stick that crosses</h3>
             <p>
-              For a length density <var>f</var> the mean length of the crossing stick follows from
-              the renewal function:
+              The mean length of the crossing stick follows from the expected count
+              <var>m</var>:
             </p>
             <p class="equation">
-              E[<var>X</var><sub>N</sub>] = <var>μ</var> <var>m</var>(<var>t</var>) − ∫<sub>0</sub
-              ><sup>t</sup> <var>r</var> <var>f</var>(<var>r</var>) <var>m</var>(<var>t</var> −
-              <var>r</var>) d<var>r</var>
+              E[<var>X</var><sub>N</sub>] = <var>m</var>(<var>t</var>)/2 − ∫<sub>0</sub
+              ><sup>min(t, 1)</sup> <var>r</var> <var>m</var>(<var>t</var> − <var>r</var>) d<var
+                >r</var
+              >
             </p>
             <p>
-              For uniform sticks and a 1 m target this is 2 − e/2 ≈ 0.641 m, against 0.5 m for a
-              stick picked blindly. On a tall stack it tends to the length-biased mean
-              E[<var>X</var>²]/E[<var>X</var>], which is 2/3 m for uniform sticks and exactly twice
-              the mean for exponential ones.
+              For a 1 m target this is 2 − e/2 ≈ 0.641 m, against 0.5 m for a stick picked blindly.
+              On a tall stack it tends to the length-biased mean E[<var>X</var>²]/E[<var>X</var>] =
+              2/3 m.
             </p>
             <h3>How close after how many runs</h3>
             <p>
               The average of <var>n</var> runs misses the exact value by about one standard error,
             </p>
             <p class="equation">
-              SE = <var>σ</var> / √<var>n</var>, &nbsp; <var>σ</var> = √(3e − e²) ≈ 0.875 for
-              uniform sticks
+              SE = <var>σ</var> / √<var>n</var>, &nbsp; <var>σ</var> = √(3e − e²) ≈ 0.875 at 1 m
             </p>
             <p>
               which is 0.28 for 10 runs, 0.028 for 1,000 and 0.0028 for 100,000. The average of ten
@@ -455,10 +455,8 @@
               Each run has a generator of its own, derived from the seed and the run number, and all
               three lanes read the same numbers from it. Run 7 is therefore the same run in every
               lane, and a lane with a budget of 1,000 runs begins with exactly the ten runs of a
-              10-run lane. A lane turns a number <var>u</var> between 0 and 1 into a length through
-              the inverse of its distribution function, so lanes with different distributions differ
-              only in what they make of the same luck. One consequence: the three lanes are not
-              independent of each other, although each of them on its own is exactly right.
+              10-run lane. One consequence: the three lanes are not independent of each other,
+              although each of them on its own is exactly right.
             </p>
             <h3>What this leaves out</h3>
             <ul>
@@ -467,23 +465,13 @@
                 measured with error.
               </li>
               <li>
-                “Passing” means strictly longer than the target, with a tolerance of a millionth of
-                a millimetre so that ten sticks of 0.1 m count as exactly one metre despite binary
-                arithmetic.
-              </li>
-              <li>
-                The triangular distribution is symmetric with its peak in the middle; the two-length
-                and fixed kinds live on a centimetre grid.
-              </li>
-              <li>
                 The funnel in the convergence chart uses the exact standard deviation and is a
                 statement about each run count separately. Over a long enough stretch the average
                 will leave it now and then, about one moment in twenty.
               </li>
               <li>
-                The drawing cuts stacks off at the top of the scale. Exponential sticks have no
-                longest length, and a stack can end outside the picture; its numbers are still
-                counted in full.
+                With a target below one metre the drawing cuts the tallest stacks off at the top of
+                the scale; their numbers are still counted in full.
               </li>
               <li>
                 Playback speeds up by itself: the first dozen runs are stacked stick by stick, the
@@ -496,7 +484,7 @@
             </ul>
             <h3>Where this comes from</h3>
             <p>
-              The uniform case was problem A3 of the 18th William Lowell Putnam Competition (1958),
+              The question was problem A3 of the 18th William Lowell Putnam Competition (1958),
               which asked for a proof that the expected count is e. It is stated without proof at
               ProofWiki, “Number of Random Fractional Reals whose Total Exceeds 1”. K. G. Russell,
               “On the number of uniform random variables which must be added to exceed a given

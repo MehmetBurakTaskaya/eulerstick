@@ -1,7 +1,5 @@
-import { DIST_KINDS, meanLength, type Dist, type DistKind } from '../sim';
-import { KIND_NAMES, metres } from './format';
-import { int } from './format';
-import { BUDGETS, LIMITS, defaultDist, sanitise, type AppState } from './state';
+import { int, metres } from './format';
+import { BUDGETS, LIMITS, type AppState } from './state';
 
 interface SliderSpec {
   label: string;
@@ -51,96 +49,6 @@ function slider(spec: SliderSpec, onInput: () => void): { row: HTMLElement; sync
   return { row, sync };
 }
 
-function distSliders(dist: Dist, replace: (next: Dist) => void): SliderSpec[] {
-  const length = (
-    label: string,
-    range: readonly [number, number],
-    step: number,
-    get: () => number,
-    apply: (value: number) => Dist,
-    hint?: string,
-  ): SliderSpec => ({
-    label,
-    min: range[0],
-    max: range[1],
-    step,
-    get,
-    set: (value) => replace(sanitise(apply(value))),
-    show: metres,
-    hint,
-  });
-  switch (dist.kind) {
-    case 'uniform':
-      return [
-        length(
-          'Longest stick',
-          LIMITS.uniformMax,
-          0.05,
-          () => dist.max,
-          (max) => ({ ...dist, max }),
-        ),
-      ];
-    case 'triangular':
-      return [
-        length(
-          'Longest stick',
-          LIMITS.triangularMax,
-          0.05,
-          () => dist.max,
-          (max) => ({ ...dist, max }),
-          'Symmetric, with the peak halfway.',
-        ),
-      ];
-    case 'exponential':
-      return [
-        length(
-          'Average stick',
-          LIMITS.mean,
-          0.05,
-          () => dist.mean,
-          (mean) => ({ ...dist, mean }),
-          'Mostly short sticks and now and then a very long one.',
-        ),
-      ];
-    case 'fixed':
-      return [
-        length(
-          'Length',
-          LIMITS.length,
-          0.01,
-          () => dist.length,
-          (value) => ({ ...dist, length: value }),
-        ),
-      ];
-    case 'twopoint':
-      return [
-        length(
-          'First length',
-          LIMITS.length,
-          0.01,
-          () => dist.short,
-          (short) => ({ ...dist, short }),
-        ),
-        length(
-          'Second length',
-          LIMITS.length,
-          0.01,
-          () => dist.long,
-          (long) => ({ ...dist, long }),
-        ),
-        {
-          label: 'Chance of the first',
-          min: LIMITS.share[0],
-          max: LIMITS.share[1],
-          step: 0.05,
-          get: () => dist.pShort,
-          set: (pShort) => replace(sanitise({ ...dist, pShort })),
-          show: (value) => `${Math.round(value * 100)}%`,
-        },
-      ];
-  }
-}
-
 /** Builds the settings rail. The returned function re-reads the state into the controls. */
 export function buildControls(
   form: HTMLFormElement,
@@ -148,47 +56,29 @@ export function buildControls(
   onChange: () => void,
 ): () => void {
   const syncs: Array<() => void> = [];
-
-  const targetSet = document.createElement('fieldset');
-  const targetLegend = document.createElement('legend');
-  targetLegend.textContent = 'Target';
-  const target = slider(
-    {
-      label: 'Stack must pass',
-      min: LIMITS.target[0],
-      max: LIMITS.target[1],
-      step: 0.05,
-      get: () => getState().target,
-      set: (value) => (getState().target = Math.round(value * 100) / 100),
-      show: metres,
-      hint: 'The same for all three lanes. Landing exactly on it does not count as passing.',
-    },
-    onChange,
-  );
-  targetSet.append(targetLegend, target.row);
-  form.append(targetSet);
-  syncs.push(target.sync);
-
-  for (let i = 0; i < 3; i++) {
+  const group = (title: string, note?: string) => {
     const set = document.createElement('fieldset');
-    set.style.setProperty('--lane-colour', `var(--lane-${i + 1})`);
     const legend = document.createElement('legend');
-    legend.append(document.createElement('i'), `Lane ${i + 1}`);
+    legend.textContent = title;
+    set.append(legend);
+    if (note) {
+      const hint = document.createElement('p');
+      hint.className = 'hint';
+      hint.textContent = note;
+      set.append(hint);
+    }
+    form.append(set);
+    return set;
+  };
 
-    const kindRow = document.createElement('div');
-    kindRow.className = 'field';
-    const kindId = `kind-${i}`;
-    const kindLabel = document.createElement('label');
-    kindLabel.htmlFor = kindId;
-    kindLabel.textContent = 'Lengths';
-    const kind = document.createElement('select');
-    kind.id = kindId;
-    for (const k of DIST_KINDS) kind.append(new Option(KIND_NAMES[k], k));
-    kindRow.append(kindLabel, kind);
-
+  const runs = group(
+    'Runs per lane',
+    'Every lane runs the same experiment. With one seed, a longer lane begins with the runs of a shorter one.',
+  );
+  for (let i = 0; i < 3; i++) {
     const budget = slider(
       {
-        label: 'Runs',
+        label: `Lane ${i + 1}`,
         min: 0,
         max: BUDGETS.length - 1,
         step: 1,
@@ -198,47 +88,27 @@ export function buildControls(
       },
       onChange,
     );
+    budget.row.style.setProperty('--lane-colour', `var(--lane-${i + 1})`);
+    budget.row.classList.add('field-lane');
+    runs.append(budget.row);
     syncs.push(budget.sync);
-
-    const body = document.createElement('div');
-    const mean = document.createElement('p');
-    mean.className = 'hint';
-    set.append(legend, budget.row, kindRow, body, mean);
-    form.append(set);
-
-    let built: DistKind | null = null;
-    let inner: Array<() => void> = [];
-    const showMean = () => {
-      mean.textContent = `Average stick ${metres(meanLength(getState().lanes[i]))}.`;
-    };
-    const rebuild = () => {
-      const dist = getState().lanes[i];
-      built = dist.kind;
-      kind.value = dist.kind;
-      const replace = (next: Dist) => {
-        // The sliders hold on to the object they were built for, so it is updated in place.
-        Object.assign(getState().lanes[i], next);
-        showMean();
-      };
-      const made = distSliders(dist, replace).map((spec) => slider(spec, onChange));
-      body.replaceChildren(...made.map((m) => m.row));
-      inner = made.map((m) => m.sync);
-      showMean();
-    };
-    kind.addEventListener('change', () => {
-      const state = getState();
-      state.lanes[i] = defaultDist(kind.value as DistKind, meanLength(state.lanes[i]));
-      rebuild();
-      onChange();
-    });
-    syncs.push(() => {
-      // A preset or a lane's own menu may have replaced the object the sliders were bound
-      // to, so they are rebuilt unless one of them is being dragged right now.
-      if (getState().lanes[i].kind !== built || !body.contains(document.activeElement)) rebuild();
-      else inner.forEach((sync) => sync());
-    });
-    rebuild();
   }
+
+  const target = slider(
+    {
+      label: 'Stack must pass',
+      min: LIMITS.target[0],
+      max: LIMITS.target[1],
+      step: 0.05,
+      get: () => getState().target,
+      set: (value) => (getState().target = Math.round(value * 100) / 100),
+      show: metres,
+      hint: 'The same for all three lanes. Sticks are always between 0 and 1 m long.',
+    },
+    onChange,
+  );
+  group('Target').append(target.row);
+  syncs.push(target.sync);
 
   return () => syncs.forEach((sync) => sync());
 }

@@ -12,8 +12,8 @@ const HEIGHT = 250;
 
 /**
  * The running averages of the three lanes on one logarithmic axis, with each lane's budget
- * marked. When the lanes share a distribution their traces lie on top of each other for as
- * long as the shorter one lasts, which is the point: they are the same runs.
+ * marked. The traces lie on top of each other for as long as the shorter one lasts, which
+ * is the point: they are the same runs.
  */
 export class RaceView {
   constructor(private readonly canvas: HTMLCanvasElement) {}
@@ -33,14 +33,11 @@ export class RaceView {
     const longest = Math.max(...lanes.map((lane) => lane.budget));
     const decades = Math.max(1, Math.ceil(Math.log10(longest) - 1e-9));
     const x = (n: number) => left + (Math.log10(n) / decades) * plotW;
-    const means = lanes.map((lane) => lane.theory.meanCount);
-    const sds = lanes.map((lane) => Math.sqrt(lane.theory.varCount));
-    const shared =
-      means.every((m) => Math.abs(m - means[0]) < 1e-9) &&
-      sds.every((s) => Math.abs(s - sds[0]) < 1e-9);
-    const reach = Math.max(...sds) > 0 ? 2.5 * Math.max(...sds) : 1;
-    const yMin = Math.min(...means) - reach;
-    const yMax = Math.max(...means) + reach;
+    const { meanCount: exact, varCount } = lanes[0].theory;
+    const sd = Math.sqrt(varCount);
+    const reach = 2.5 * sd;
+    const yMin = exact - reach;
+    const yMax = exact + reach;
     const y = (v: number) => top + ((yMax - v) / (yMax - yMin)) * plotH;
 
     ctx.font = `500 11px ${palette.fontSans}`;
@@ -76,33 +73,29 @@ export class RaceView {
     ctx.rect(left, top, plotW, plotH);
     ctx.clip();
 
-    if (shared && sds[0] > 0) {
-      // Two standard errors either side of the exact value.
-      ctx.fillStyle = withAlpha(palette.accent, 0.16);
-      ctx.beginPath();
-      const steps = 90;
-      for (let k = 0; k <= steps; k++) {
-        const n = Math.pow(10, (decades * k) / steps);
-        const py = y(means[0] + (2 * sds[0]) / Math.sqrt(n));
-        if (k === 0) ctx.moveTo(x(n), py);
-        else ctx.lineTo(x(n), py);
-      }
-      for (let k = steps; k >= 0; k--) {
-        const n = Math.pow(10, (decades * k) / steps);
-        ctx.lineTo(x(n), y(means[0] - (2 * sds[0]) / Math.sqrt(n)));
-      }
-      ctx.closePath();
-      ctx.fill();
+    // Two standard errors either side of the exact value.
+    ctx.fillStyle = withAlpha(palette.accent, 0.16);
+    ctx.beginPath();
+    const steps = 90;
+    for (let k = 0; k <= steps; k++) {
+      const n = Math.pow(10, (decades * k) / steps);
+      const py = y(exact + (2 * sd) / Math.sqrt(n));
+      if (k === 0) ctx.moveTo(x(n), py);
+      else ctx.lineTo(x(n), py);
     }
+    for (let k = steps; k >= 0; k--) {
+      const n = Math.pow(10, (decades * k) / steps);
+      ctx.lineTo(x(n), y(exact - (2 * sd) / Math.sqrt(n)));
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = palette.accent;
     ctx.lineWidth = 1.5;
     ctx.setLineDash([5, 4]);
-    (shared ? [0] : [0, 1, 2]).forEach((i) => {
-      ctx.strokeStyle = shared ? palette.accent : withAlpha(palette.lanes[i], 0.8);
-      ctx.beginPath();
-      ctx.moveTo(left, y(means[i]));
-      ctx.lineTo(left + plotW, y(means[i]));
-      ctx.stroke();
-    });
+    ctx.beginPath();
+    ctx.moveTo(left, y(exact));
+    ctx.lineTo(left + plotW, y(exact));
+    ctx.stroke();
     ctx.setLineDash([]);
 
     // Longest lane first, so the shorter ones end up on top of it.
@@ -145,17 +138,15 @@ export class RaceView {
       }
     }
 
-    if (shared) {
-      ctx.fillStyle = palette.accent;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'bottom';
-      ctx.strokeStyle = palette.surface;
-      ctx.lineWidth = 4;
-      ctx.lineJoin = 'round';
-      const label = nameCount(means[0]);
-      ctx.strokeText(label, left + 6, y(means[0]) - 5);
-      ctx.fillText(label, left + 6, y(means[0]) - 5);
-    }
+    ctx.fillStyle = palette.accent;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.strokeStyle = palette.surface;
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    const label = nameCount(exact);
+    ctx.strokeText(label, left + 6, y(exact) - 5);
+    ctx.fillText(label, left + 6, y(exact) - 5);
     this.canvas.setAttribute(
       'aria-label',
       `Running average of the three lanes against the number of runs: ${lanes

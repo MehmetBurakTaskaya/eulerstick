@@ -1,11 +1,10 @@
-import type { Dist, Summary, Theory, Track } from '../sim';
-import { KIND_NAMES, compact, describe, fixed, nameCount } from './format';
+import type { Summary, Theory, Track } from '../sim';
+import { compact, fixed, nameCount } from './format';
 import { fitCanvas, niceStep, withAlpha, type Palette } from './theme';
 
 export interface SettleLane {
   /** What the lane is called on the page, such as "1,000 runs". */
   label: string;
-  dist: Dist;
   track: Track;
   summary: Summary;
   theory: Theory;
@@ -79,9 +78,7 @@ export class SettleView {
     lanes.forEach((lane, i) => {
       const c = this.columns[i];
       const { summary, theory } = lane;
-      c.title.innerHTML = '';
-      c.title.append(lane.label);
-      c.title.append(el('small', '', `${KIND_NAMES[lane.dist.kind]}: ${describe(lane.dist)}`));
+      c.title.textContent = lane.label;
 
       const sd = Math.sqrt(theory.varCount);
       const runs = summary.runs;
