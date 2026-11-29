@@ -6,6 +6,8 @@ export interface Palette {
   line: string;
   accent: string;
   lanes: [string, string, string];
+  /** Colours the sticks of a stack cycle through, so neighbours are easy to tell apart. */
+  sticks: string[];
   fontSans: string;
 }
 
@@ -20,6 +22,7 @@ export function readPalette(): Palette {
     line: read('--line'),
     accent: read('--accent'),
     lanes: [read('--lane-1'), read('--lane-2'), read('--lane-3')],
+    sticks: [1, 2, 3, 4, 5].map((k) => read(`--stick-${k}`)),
     fontSans: read('--font-sans'),
   };
 }

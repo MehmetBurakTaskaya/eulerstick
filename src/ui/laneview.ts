@@ -1,42 +1,55 @@
-import { DIST_KINDS, type Dist, type DistKind, type Theory } from '../sim';
+import { DIST_KINDS, matchingDigits, type Dist, type DistKind, type Theory } from '../sim';
 import { KIND_NAMES, describe, fixed, int, metres, nameCount, plural } from './format';
-import { fitCanvas, niceStep, withAlpha, type Palette } from './theme';
+import { fitCanvas, withAlpha, type Palette } from './theme';
 
 export interface LaneFrame {
   dist: Dist;
   target: number;
-  /** Right edge of the scale, shared by the three lanes. */
-  xMax: number;
-  /** Sticks of the row on top, or null before the first run. */
+  /** Top of the scale in metres, shared by the three lanes. */
+  yMax: number;
+  /** Sticks of the stack being shown, bottom first, or null before the first run. */
   top: number[] | null;
   /** How many of them have been laid. */
   shown: number;
-  /** Finished runs before the one on top, newest first. */
+  /** Finished runs before the one on show, newest first. */
   history: number[][];
   runs: number;
+  budget: number;
   meanCount: number;
+  /** Decimals worth showing for an average over this many runs. */
+  decimals: number;
   theory: Theory;
 }
 
-const HISTORY_ROWS = 6;
-const TOP_Y = 12;
-const TOP_H = 24;
-const HISTORY_Y = 48;
-const ROW_H = 6;
-const ROW_GAP = 3;
-const AXIS_Y = HISTORY_Y + HISTORY_ROWS * (ROW_H + ROW_GAP) + 4;
-const HEIGHT = AXIS_Y + 24;
-const PAD_LEFT = 10;
-const PAD_RIGHT = 16;
+export const LANE_HISTORY = 8;
+const HEIGHT = 520;
+const GROUND = HEIGHT - 16;
+const HEAD = 14;
+const RULER_W = 40;
+const STACK_X = RULER_W + 12;
+const MINOR_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
+const LABEL_STEPS = [0.1, 0.2, 0.5, 1, 2, 5];
 
-export const LANE_HISTORY = HISTORY_ROWS;
+function el<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  className = '',
+  text = '',
+): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
 
+/** One lane: a scale, the stack growing beside it, and the lane's two numbers. */
 export class LaneView {
   readonly root: HTMLElement;
+  private readonly title: HTMLElement;
   private readonly select: HTMLSelectElement;
   private readonly what: HTMLElement;
-  private readonly score: HTMLElement;
-  private readonly scoreNote: HTMLElement;
+  private readonly runs: HTMLElement;
+  private readonly average: HTMLElement;
+  private readonly stack: HTMLElement;
   private readonly note: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
 
@@ -44,69 +57,93 @@ export class LaneView {
     private readonly index: number,
     onKind: (kind: DistKind) => void,
   ) {
-    this.root = document.createElement('article');
-    this.root.className = 'lane';
+    this.root = el('article', 'lane');
     this.root.style.setProperty('--lane-colour', `var(--lane-${index + 1})`);
 
-    const head = document.createElement('div');
-    head.className = 'lane-head';
-    const pick = document.createElement('label');
-    pick.className = 'lane-pick';
-    this.select = document.createElement('select');
+    const head = el('div', 'lane-head');
+    this.title = el('h2', 'lane-title');
+    const pick = el('label', 'lane-pick');
+    this.select = el('select');
     this.select.setAttribute('aria-label', `Length distribution of lane ${index + 1}`);
-    for (const kind of DIST_KINDS) {
-      this.select.append(new Option(KIND_NAMES[kind], kind));
-    }
+    for (const kind of DIST_KINDS) this.select.append(new Option(KIND_NAMES[kind], kind));
     this.select.addEventListener('change', () => onKind(this.select.value as DistKind));
     pick.append(this.select);
+    this.what = el('p', 'lane-what');
+    head.append(this.title, pick, this.what);
 
-    this.what = document.createElement('p');
-    this.what.className = 'lane-what';
-    const score = document.createElement('p');
-    score.className = 'lane-score';
-    this.score = document.createElement('strong');
-    this.scoreNote = document.createElement('span');
-    score.append(this.score, this.scoreNote);
-    head.append(pick, this.what, score);
-
-    this.canvas = document.createElement('canvas');
-    this.canvas.className = 'lane-canvas';
+    const body = el('div', 'lane-body');
+    this.canvas = el('canvas', 'lane-canvas');
     this.canvas.setAttribute('role', 'img');
-    this.note = document.createElement('p');
-    this.note.className = 'lane-note';
-    this.root.append(head, this.canvas, this.note);
+    const readouts = el('dl', 'lane-readouts');
+    const item = (name: string, className: string) => {
+      const wrap = el('div', className);
+      const value = el('dd');
+      wrap.append(el('dt', '', name), value);
+      readouts.append(wrap);
+      return value;
+    };
+    this.runs = item('Runs', 'is-runs');
+    this.average = item('Average', 'is-average');
+    this.stack = item('This stack', 'is-stack');
+    body.append(this.canvas, readouts);
+
+    this.note = el('p', 'lane-note');
+    this.root.append(head, body, this.note);
   }
 
   /** The words around the drawing. They change far less often than the drawing itself. */
   updateText(frame: LaneFrame): void {
-    const { dist, theory, target } = frame;
+    const { dist, theory, target, budget, runs } = frame;
     if (this.select.value !== dist.kind) this.select.value = dist.kind;
+    this.title.textContent = plural(budget, 'run');
     this.what.textContent = describe(dist);
-    this.score.textContent = frame.runs > 0 ? fixed(frame.meanCount, 3) : '–';
-    this.scoreNote.textContent =
-      frame.runs > 0
-        ? `sticks on average over ${plural(frame.runs, 'run')} · theory ${nameCount(theory.meanCount)}`
-        : `theory ${nameCount(theory.meanCount)}`;
+    this.runs.innerHTML = `${int(runs)} <small>of ${int(budget)}</small>`;
+    this.average.textContent = runs > 0 ? fixed(frame.meanCount, frame.decimals) : '–';
+
+    const exact = nameCount(theory.meanCount);
+    const spread = Math.sqrt(theory.varCount / budget);
+    const miss = `±${Number(spread.toPrecision(2))}`;
+    if (runs >= budget) {
+      const off = frame.meanCount - theory.meanCount;
+      // Rounded first: an exact 3 computed as 2.9999999999999 shares no digit with 3.027.
+      const digits = matchingDigits(frame.meanCount, Number(theory.meanCount.toFixed(10)));
+      const where =
+        Math.abs(off) < 0.5 * Math.pow(10, -frame.decimals)
+          ? `right on ${exact}`
+          : `${fixed(Math.abs(off), frame.decimals)} ${off > 0 ? 'above' : 'below'} ${exact.replace('exactly ', '')}`;
+      this.note.innerHTML =
+        `<b>Finished at ${fixed(frame.meanCount, frame.decimals)}</b>, ${where}` +
+        (spread > 0 ? `; ${digits === 1 ? '1 digit agrees' : `${digits} digits agree`}. ` : '. ') +
+        (spread > 0
+          ? `Typical miss with ${plural(budget, 'run')}: ${miss}.`
+          : 'Nothing here is left to chance.');
+    } else {
+      this.note.innerHTML =
+        `Heading for ${exact}. ` +
+        (spread > 0 ? `Typical miss with ${plural(budget, 'run')}: ${miss}.` : '');
+    }
 
     if (!frame.top) {
-      this.note.textContent = 'No sticks yet.';
-      this.canvas.setAttribute('aria-label', `Lane ${this.index + 1}: no sticks laid yet`);
+      this.stack.textContent = '–';
+      this.canvas.setAttribute('aria-label', `Lane ${this.index + 1}: no sticks stacked yet`);
       return;
     }
     const laid = frame.top.slice(0, frame.shown);
-    const total = laid.reduce((a, b) => a + b, 0);
-    const done = frame.shown >= frame.top.length;
-    if (done) {
-      const last = laid[laid.length - 1];
-      this.note.innerHTML =
-        `This run: <b>${plural(laid.length, 'stick')}</b>, ${fixed(total, 2)} m in all, ` +
-        `${fixed(total - target, 2)} m past the target. The stick that crossed is ${fixed(last, 2)} m long.`;
-    } else {
-      this.note.innerHTML = `This run: <b>${plural(laid.length, 'stick')}</b> so far, ${fixed(total, 2)} m.`;
+    const totals: string[] = [];
+    let total = 0;
+    for (const length of laid) {
+      total += length;
+      totals.push(fixed(total, 2));
     }
+    const done = frame.shown >= frame.top.length;
+    const trail =
+      totals.length > 4 ? `… ${totals.slice(-3).join(', then ')}` : totals.join(', then ');
+    this.stack.innerHTML =
+      `${trail || '0'} m` +
+      `<small>${plural(laid.length, 'stick')}${done ? `, ${fixed(total - target, 2)} m over` : ''}</small>`;
     this.canvas.setAttribute(
       'aria-label',
-      `Lane ${this.index + 1}, ${describe(dist)}: ${int(laid.length)} sticks laid, ${fixed(total, 2)} metres of a ${metres(target)} target`,
+      `Lane ${this.index + 1}, ${describe(dist)}: ${int(laid.length)} sticks stacked to ${fixed(total, 2)} metres against a ${metres(target)} target`,
     );
   }
 
@@ -115,95 +152,154 @@ export class LaneView {
     if (width === 0) return;
     const ctx = fitCanvas(this.canvas, width, HEIGHT);
     ctx.clearRect(0, 0, width, HEIGHT);
-    const colour = palette.lanes[this.index];
-    const span = width - PAD_LEFT - PAD_RIGHT;
-    const x = (metresAlong: number) => PAD_LEFT + (metresAlong / frame.xMax) * span;
-    const edge = PAD_LEFT + span;
+    const perMetre = (GROUND - HEAD) / frame.yMax;
+    const y = (metresUp: number) => GROUND - metresUp * perMetre;
+    const targetY = Math.round(y(frame.target));
+    const right = width - 8;
 
-    // Scale
-    const step = niceStep(frame.xMax, width < 520 ? 5 : 10);
-    ctx.font = `500 11px ${palette.fontSans}`;
-    ctx.textBaseline = 'top';
-    ctx.textAlign = 'center';
+    // The scale: a flat strip from the ground to the target, ticks on its inner edge.
+    const inCm = frame.target <= 2;
+    const minor = MINOR_STEPS.find((step) => step * perMetre >= 2.4) ?? 1;
+    const labelled = LABEL_STEPS.find((step) => step * perMetre >= 22 && step >= minor * 5) ?? 5;
+    ctx.fillStyle = palette.paper;
+    ctx.fillRect(0, targetY, RULER_W, GROUND - targetY);
+    ctx.strokeStyle = palette.muted;
     ctx.lineWidth = 1;
-    for (let k = 0; k * step <= frame.xMax + 1e-9; k++) {
-      const px = Math.round(x(k * step)) + 0.5;
-      ctx.strokeStyle = palette.line;
+    ctx.strokeRect(0.5, targetY + 0.5, RULER_W - 1, GROUND - targetY - 1);
+    ctx.font = `500 10px ${palette.fontSans}`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const ticks = Math.round(frame.target / minor);
+    for (let k = 0; k <= ticks; k++) {
+      const value = k * minor;
+      const py = Math.round(y(value)) + 0.5;
+      const isLabel = Math.abs(value / labelled - Math.round(value / labelled)) < 1e-6;
+      const isHalf = Math.abs((2 * value) / labelled - Math.round((2 * value) / labelled)) < 1e-6;
+      const length = isLabel ? 11 : isHalf ? 7 : 4;
+      ctx.strokeStyle = isLabel ? palette.ink : palette.muted;
       ctx.beginPath();
-      ctx.moveTo(px, 6);
-      ctx.lineTo(px, AXIS_Y + 4);
+      ctx.moveTo(RULER_W - length, py);
+      ctx.lineTo(RULER_W, py);
       ctx.stroke();
-      // A tick label under the target would collide with the target's own.
-      if (Math.abs(k * step - frame.target) > step * 0.45) {
+      if (isLabel && value > 0 && value < frame.target - labelled * 0.5) {
         ctx.fillStyle = palette.muted;
-        ctx.fillText(String(Number((k * step).toFixed(2))), px, AXIS_Y + 8);
+        ctx.fillText(String(Number((inCm ? value * 100 : value).toFixed(2))), 4, py);
       }
     }
-    ctx.strokeStyle = palette.muted;
-    ctx.beginPath();
-    ctx.moveTo(PAD_LEFT, AXIS_Y + 0.5);
-    ctx.lineTo(edge, AXIS_Y + 0.5);
-    ctx.stroke();
+    ctx.fillStyle = palette.muted;
+    ctx.fillText('0', 4, GROUND - 6);
+    // The target mark, heavier than the rest.
+    ctx.fillStyle = palette.ink;
+    ctx.fillRect(0, targetY - 1, RULER_W, 3);
+    ctx.font = `800 11px ${palette.fontSans}`;
+    ctx.fillText(
+      inCm ? String(Math.round(frame.target * 100)) : metres(frame.target),
+      4,
+      targetY + 9,
+    );
+    ctx.font = `500 9px ${palette.fontSans}`;
+    ctx.fillStyle = palette.muted;
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(inCm ? 'cm' : 'm', 4, targetY - 4);
 
-    const row = (
+    // Ground
+    ctx.fillStyle = palette.ink;
+    ctx.fillRect(0, GROUND, width, 2);
+
+    const column = (
       sticks: number[],
       shown: number,
-      y: number,
-      h: number,
+      x: number,
+      w: number,
       alpha: number,
       complete: boolean,
+      plain: boolean,
     ) => {
       let at = 0;
       for (let i = 0; i < shown; i++) {
         const from = at;
         at += sticks[i];
-        if (from >= frame.xMax) break;
+        if (from >= frame.yMax) break;
         const crossing = complete && i === sticks.length - 1;
-        const x0 = x(from);
-        const x1 = Math.min(x(at), edge);
-        // A hairline between neighbours, unless the stick is too short to spare one.
-        const gap = x1 - x0 > 3 ? 1 : 0;
-        ctx.fillStyle = crossing
-          ? withAlpha(palette.accent, alpha)
-          : withAlpha(colour, alpha * (i % 2 === 0 ? 1 : 0.58));
-        ctx.beginPath();
-        ctx.roundRect(x0, y, Math.max(1, x1 - x0 - gap), h, Math.min(2, h / 3));
-        ctx.fill();
+        const y0 = y(from);
+        const y1 = Math.max(y(at), HEAD);
+        const gap = y0 - y1 > 3 ? 1 : 0;
+        const h = Math.max(1, y0 - y1 - gap);
+        const colour = plain
+          ? palette.lanes[this.index]
+          : palette.sticks[i % palette.sticks.length];
+        ctx.fillStyle = crossing ? withAlpha(palette.accent, alpha) : withAlpha(colour, alpha);
+        ctx.fillRect(x, y1 + gap, w, h);
+        if (crossing && !plain && h > 6) {
+          // Hatching, so the crossing stick is marked by more than its colour.
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x, y1 + gap, w, h);
+          ctx.clip();
+          ctx.strokeStyle = withAlpha(palette.surface, 0.5);
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          for (let d = -h; d < w; d += 7) {
+            ctx.moveTo(x + d, y1 + gap + h);
+            ctx.lineTo(x + d + h, y1 + gap);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
       }
-      if (at > frame.xMax) {
-        // The row runs on past the edge of the scale.
+      if (at > frame.yMax) {
+        // The stack goes on past the top of the scale.
         ctx.fillStyle = withAlpha(palette.accent, alpha);
         ctx.beginPath();
-        ctx.moveTo(edge + 2, y);
-        ctx.lineTo(edge + 2 + Math.min(8, h), y + h / 2);
-        ctx.lineTo(edge + 2, y + h);
+        ctx.moveTo(x, HEAD - 2);
+        ctx.lineTo(x + w / 2, HEAD - 2 - Math.min(8, w));
+        ctx.lineTo(x + w, HEAD - 2);
         ctx.closePath();
         ctx.fill();
       }
       return at;
     };
 
-    if (frame.top) {
-      const complete = frame.shown >= frame.top.length;
-      const total = row(frame.top, frame.shown, TOP_Y, TOP_H, 1, complete);
-      if (complete) {
-        // Overshoot, drawn as a rule under the part of the row that lies past the target.
-        ctx.fillStyle = palette.accent;
-        const from = x(frame.target);
-        const to = Math.min(x(total), edge);
-        ctx.fillRect(from, TOP_Y + TOP_H + 4, Math.max(1, to - from), 3);
-      }
-    }
-    frame.history.slice(0, HISTORY_ROWS).forEach((sticks, k) => {
-      const alpha = 0.8 - (0.55 * k) / (HISTORY_ROWS - 1);
-      row(sticks, sticks.length, HISTORY_Y + k * (ROW_H + ROW_GAP), ROW_H, alpha, true);
+    const stackW = Math.max(24, Math.min(48, width * 0.2));
+    const pastX = STACK_X + stackW + 11;
+    const pastW = width < 170 ? 5 : 7;
+    const pastGap = width < 170 ? 3 : 4;
+    const fits = Math.max(
+      0,
+      Math.min(LANE_HISTORY, Math.floor((right - 12 - pastX) / (pastW + pastGap))),
+    );
+    frame.history.slice(0, fits).forEach((sticks, k) => {
+      const alpha = 0.7 - (0.5 * k) / Math.max(1, LANE_HISTORY - 1);
+      column(sticks, sticks.length, pastX + k * (pastW + pastGap), pastW, alpha, true, true);
     });
 
-    // Target
-    const tx = Math.round(x(frame.target));
+    // Target: dashed across from the scale, ending in a small pennant.
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(RULER_W, targetY + 0.5);
+    ctx.lineTo(right - 2, targetY + 0.5);
+    ctx.stroke();
+    ctx.setLineDash([]);
     ctx.fillStyle = palette.ink;
-    ctx.fillRect(tx - 1, 2, 2, AXIS_Y + 4);
-    ctx.font = `700 11px ${palette.fontSans}`;
-    ctx.fillText(metres(frame.target), tx, AXIS_Y + 8);
+    ctx.fillRect(right - 2, targetY - 14, 2, 15);
+    ctx.beginPath();
+    ctx.moveTo(right - 2, targetY - 14);
+    ctx.lineTo(right - 12, targetY - 10);
+    ctx.lineTo(right - 2, targetY - 6);
+    ctx.closePath();
+    ctx.fill();
+
+    if (frame.top) {
+      const complete = frame.shown >= frame.top.length;
+      const total = column(frame.top, frame.shown, STACK_X, stackW, 1, complete, false);
+      if (complete) {
+        // Overshoot: a rule beside the part of the stack that stands above the target.
+        const topY = Math.max(y(total), HEAD);
+        ctx.fillStyle = palette.accent;
+        ctx.fillRect(STACK_X + stackW + 3, topY, 3, Math.max(1, targetY - topY));
+      }
+    }
   }
 }
