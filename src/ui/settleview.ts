@@ -3,6 +3,8 @@ import { KIND_NAMES, compact, describe, fixed, nameCount } from './format';
 import { fitCanvas, niceStep, withAlpha, type Palette } from './theme';
 
 export interface SettleLane {
+  /** What the lane is called on the page, such as "1,000 runs". */
+  label: string;
   dist: Dist;
   track: Track;
   summary: Summary;
@@ -78,8 +80,8 @@ export class SettleView {
       const c = this.columns[i];
       const { summary, theory } = lane;
       c.title.innerHTML = '';
-      c.title.append(KIND_NAMES[lane.dist.kind]);
-      c.title.append(el('small', '', describe(lane.dist)));
+      c.title.append(lane.label);
+      c.title.append(el('small', '', `${KIND_NAMES[lane.dist.kind]}: ${describe(lane.dist)}`));
 
       const sd = Math.sqrt(theory.varCount);
       const runs = summary.runs;
