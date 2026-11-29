@@ -6,14 +6,14 @@
     <title>Eulerstick: how many random sticks does it take to pass one metre?</title>
     <meta
       name="description"
-      content="Lay sticks of random length end to end until they pass one metre, count them, start over. With lengths spread evenly between 0 and 1 m the average count is e = 2.718…, not 2. Three length distributions side by side, checked against exact theory."
+      content="Stack sticks of random length until the stack passes one metre, count them, start over. The average count heads for e = 2.718…, not 2. Three lanes do 10, 1,000 and 100,000 runs of the same experiment to show how fast it gets there."
     />
     <meta name="author" content="Mehmet Burak Taşkaya" />
     <meta name="color-scheme" content="light dark" />
     <meta property="og:title" content="How many random sticks does it take to pass one metre?" />
     <meta
       property="og:description"
-      content="The average stick is half a metre, and the answer is still not two. It is e. An interactive simulation with three length distributions, Wald's identity and the inspection paradox."
+      content="The average stick is half a metre, and the answer is still not two. It is e, and you can watch the average get there: after 10 runs, after 1,000, after 100,000."
     />
     <meta property="og:type" content="website" />
     <meta
@@ -41,8 +41,9 @@
       <div class="masthead-text">
         <h1>How many sticks does it take to pass one metre?</h1>
         <p class="deck">
-          Lay sticks of random length end to end until the row is longer than a metre. Count them.
-          Start over. The average stick is half a metre long, and the average count is not two.
+          Stack sticks of random length until the stack is taller than a metre. Count them. Start
+          over. The average stick is half a metre, the average count is not two, and how close it
+          comes to e = 2.718… depends on how many times you start over.
         </p>
       </div>
       <button class="quiet" id="theme-toggle" type="button" aria-label="Switch colour theme">
@@ -57,6 +58,7 @@
           <button id="step-stick" type="button" aria-keyshortcuts=".">One stick</button>
           <button id="step-run" type="button" aria-keyshortcuts="/">One run</button>
           <button id="more-runs" type="button" aria-keyshortcuts="K">1,000 more runs</button>
+          <button id="finish" type="button" aria-keyshortcuts="S">Skip to the end</button>
           <div class="stepper" role="group" aria-label="Speed">
             <button id="slower" type="button" aria-label="Slower" aria-keyshortcuts="[">−</button>
             <output id="rate" aria-live="off"></output>
@@ -73,7 +75,13 @@
 
         <p class="clock" id="clock"></p>
 
-        <div id="lanes"></div>
+        <div id="race-area">
+          <div id="lanes"></div>
+          <div class="race">
+            <p class="chart-caption" id="race-caption"></p>
+            <canvas id="race-canvas" role="img"></canvas>
+          </div>
+        </div>
 
         <div class="verdict" id="verdict" aria-live="polite">
           <p class="verdict-line" id="verdict-line"></p>
@@ -82,7 +90,9 @@
 
         <div class="tries" aria-label="Setups to try">
           <span class="tries-label">Try</span>
-          <button type="button" data-preset="default">The default three</button>
+          <button type="button" data-preset="default">10, 1,000 and 100,000 runs</button>
+          <button type="button" data-preset="million">Up to a million runs</button>
+          <button type="button" data-preset="cuts">Three ways to cut the sticks</button>
           <button type="button" data-preset="spread">Three ways to average half a metre</button>
           <button type="button" data-preset="widths">Uniform sticks, three widths</button>
           <button type="button" data-preset="tie">A centimetre either side of the tie</button>
@@ -93,40 +103,40 @@
         <div class="legend" aria-label="Legend">
           <ul>
             <li>
-              <svg viewBox="0 0 44 16" aria-hidden="true">
-                <rect x="1" y="4" width="13" height="8" rx="1.5" fill="var(--lane-1)" />
-                <rect
-                  x="15"
-                  y="4"
-                  width="9"
-                  height="8"
-                  rx="1.5"
-                  fill="var(--lane-1)"
-                  opacity="0.55"
-                />
-                <rect x="25" y="4" width="18" height="8" rx="1.5" fill="var(--accent)" />
+              <svg viewBox="0 0 16 30" aria-hidden="true">
+                <rect x="3" y="20" width="10" height="9" fill="var(--stick-1)" />
+                <rect x="3" y="13" width="10" height="6" fill="var(--stick-2)" />
+                <rect x="3" y="1" width="10" height="11" fill="var(--accent)" />
               </svg>
-              <span>Sticks in the order laid; the last one is the stick that crosses</span>
+              <span>A stack, first stick at the bottom; the top one is the stick that crosses</span>
             </li>
             <li>
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M8 1v14" stroke="currentColor" stroke-width="2" />
+              <svg viewBox="0 0 30 16" aria-hidden="true">
+                <path
+                  d="M1 12h24"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                  stroke-dasharray="5 3"
+                />
+                <path d="M25 12V2l-8 3 8 3" fill="currentColor" stroke="currentColor" />
               </svg>
               <span>The target</span>
             </li>
             <li>
-              <svg viewBox="0 0 28 16" aria-hidden="true">
-                <path d="M2 8h24" stroke="var(--accent)" stroke-width="3" />
+              <svg viewBox="0 0 8 16" aria-hidden="true">
+                <path d="M4 1v14" stroke="var(--accent)" stroke-width="3" />
               </svg>
-              <span>Overshoot: how far past the target the row ends</span>
+              <span>Overshoot: how far above the target the stack ends</span>
             </li>
           </ul>
           <p>
-            Each lane lays its own row along the same scale. The wide row is the run in progress,
-            the thin rows under it are the runs before, newest on top. All three lanes are handed
-            the same random numbers and turn them into lengths in their own way, so the third stick
-            of a run is, say, the longest in every lane at once. A row that lands exactly on the
-            target has not passed it and gets one more stick.
+            Each lane stacks its sticks against a scale and starts a new stack as soon as one has
+            passed the target; the thin columns beside the stack are the stacks before it, newest
+            first. A lane stops when it has done its number of runs. With the same seed the lanes
+            are nested: the first 10 runs of every lane are the same 10 runs, and the first 1,000
+            runs of the two longer lanes are the same 1,000. So the three averages are one
+            experiment looked at after 10, after 1,000 and after 100,000 runs. A stack that lands
+            exactly on the target has not passed it and gets one more stick.
           </p>
         </div>
       </section>
@@ -150,7 +160,7 @@
           <h2 id="why-title">Why is it not two?</h2>
           <p>
             Two average sticks make the target, so two feels right. The catch is in the stopping
-            rule. A run never ends at the line, only past it, so the finished rows are longer than
+            rule. A run never ends at the line, only past it, so the finished stacks are taller than
             the target on average, and by Wald’s identity that average length is the mean count
             times the mean stick. And the stick that happens to lie across the line is not a typical
             stick: a long stick covers more of the scale than a short one, so the line is more
@@ -165,7 +175,7 @@
         <div class="panel-head">
           <h2 id="settle-title">The average takes its time</h2>
           <p>
-            The upper chart follows the running average of each lane against the number of runs, on
+            Lane by lane: the upper chart follows the running average against the number of runs, on
             a logarithmic axis. The dashed line is the exact answer and the shaded funnel is two
             standard errors either side of it, which is where the average should be about nineteen
             times out of twenty at any given moment. An average of 3.6 after ten runs is not bad
@@ -321,13 +331,13 @@
               Sticks <var>X</var><sub>1</sub>, <var>X</var><sub>2</sub>, … are drawn independently
               from one distribution of lengths. <var>S</var><sub>n</sub> is the total of the first
               <var>n</var>, and the count for a target <var>t</var> is the first <var>n</var> at
-              which the row is strictly longer than the target:
+              which the stack is strictly taller than the target:
             </p>
             <p class="equation">
               <var>N</var> = min { <var>n</var> : <var>S</var><sub>n</sub> &gt; <var>t</var> }
             </p>
             <p>
-              A row that lands exactly on the target has not passed it. That never happens with
+              A stack that lands exactly on the target has not passed it. That never happens with
               continuous lengths and decides everything with fixed ones: two sticks of exactly half
               a metre reach one metre without passing it, so that lane always needs three.
             </p>
@@ -396,15 +406,16 @@
               probabilities are every second one of the uniform case. <strong>Two lengths</strong>:
               a sum over the binomial number of short sticks. For uniform sticks beyond a few metres
               the alternating sum above cancels badly, so the page integrates the distribution
-              function of the row piece by piece instead; the tests check that the two agree.
+              function of the stack's height piece by piece instead; the tests check that the two
+              agree.
             </p>
           </div>
           <div>
-            <h3>Where the row ends</h3>
+            <h3>Where the stack ends</h3>
             <p>Wald’s identity holds for any stopping rule that does not look into the future:</p>
             <p class="equation">E[<var>S</var><sub>N</sub>] = E[<var>N</var>] · E[<var>X</var>]</p>
             <p>
-              With uniform sticks and a 1 m target the rows end at e/2 ≈ 1.359 m on average, an
+              With uniform sticks and a 1 m target the stacks end at e/2 ≈ 1.359 m on average, an
               overshoot of 0.359 m. Read the other way round, the identity is the answer to “why not
               two”: the mean count is the mean finished length divided by the mean stick, and the
               finished length is the target plus the overshoot, never the target itself.
@@ -421,17 +432,33 @@
             </p>
             <p>
               For uniform sticks and a 1 m target this is 2 − e/2 ≈ 0.641 m, against 0.5 m for a
-              stick picked blindly. On a long row it tends to the length-biased mean
+              stick picked blindly. On a tall stack it tends to the length-biased mean
               E[<var>X</var>²]/E[<var>X</var>], which is 2/3 m for uniform sticks and exactly twice
               the mean for exponential ones.
+            </p>
+            <h3>How close after how many runs</h3>
+            <p>
+              The average of <var>n</var> runs misses the exact value by about one standard error,
+            </p>
+            <p class="equation">
+              SE = <var>σ</var> / √<var>n</var>, &nbsp; <var>σ</var> = √(3e − e²) ≈ 0.875 for
+              uniform sticks
+            </p>
+            <p>
+              which is 0.28 for 10 runs, 0.028 for 1,000 and 0.0028 for 100,000. The average of ten
+              runs moves in steps of 0.1, so 2.7 is as close as it can get, and it can as easily
+              miss by half a stick; which of the two is a matter of the seed. A hundred times the
+              runs buys one more digit.
             </p>
             <h3>Random numbers</h3>
             <p>
               Each run has a generator of its own, derived from the seed and the run number, and all
-              three lanes read the same numbers from it. A lane turns a number <var>u</var> between
-              0 and 1 into a length through the inverse of its distribution function, so lanes
-              differ only in what they make of the same luck. One consequence: the three lanes are
-              not independent of each other, although each of them on its own is exactly right.
+              three lanes read the same numbers from it. Run 7 is therefore the same run in every
+              lane, and a lane with a budget of 1,000 runs begins with exactly the ten runs of a
+              10-run lane. A lane turns a number <var>u</var> between 0 and 1 into a length through
+              the inverse of its distribution function, so lanes with different distributions differ
+              only in what they make of the same luck. One consequence: the three lanes are not
+              independent of each other, although each of them on its own is exactly right.
             </p>
             <h3>What this leaves out</h3>
             <ul>
@@ -454,9 +481,13 @@
                 will leave it now and then, about one moment in twenty.
               </li>
               <li>
-                The drawing cuts rows off at the right edge of the scale. Exponential sticks have no
-                longest length, and a run can end far outside the picture; its numbers are still
+                The drawing cuts stacks off at the top of the scale. Exponential sticks have no
+                longest length, and a stack can end outside the picture; its numbers are still
                 counted in full.
+              </li>
+              <li>
+                Playback speeds up by itself: the first dozen runs are stacked stick by stick, the
+                rest are computed in batches, and only the latest stack of each batch is drawn.
               </li>
               <li>
                 Numbers come from a pseudo-random generator (sfc32, 53 bits per number), which is
@@ -501,7 +532,7 @@
         </div>
         <div>
           <dt><kbd>.</kbd></dt>
-          <dd>Pause and lay one stick</dd>
+          <dd>Pause and stack one stick</dd>
         </div>
         <div>
           <dt><kbd>/</kbd></dt>
@@ -510,6 +541,10 @@
         <div>
           <dt><kbd>K</kbd></dt>
           <dd>1,000 more runs at once</dd>
+        </div>
+        <div>
+          <dt><kbd>S</kbd></dt>
+          <dd>Skip to the end of every lane</dd>
         </div>
         <div>
           <dt><kbd>[</kbd> <kbd>]</kbd></dt>

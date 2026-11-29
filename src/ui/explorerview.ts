@@ -10,6 +10,8 @@ export interface ExplorerPoint {
 
 interface Curve {
   dist: Dist;
+  /** The lane whose colour the curve takes. */
+  lane: number;
   targets: number[];
   values: number[];
   /** Lattice distributions give a staircase, drawn with flat treads. */
@@ -24,14 +26,14 @@ const RIGHT = 16;
 const TOP = 14;
 const BOTTOM = 34;
 
-function curveFor(dist: Dist): Curve {
+function curveFor(dist: Dist, lane: number): Curve {
   const steps = isLattice(dist);
   const count = steps ? 1000 : 250;
   const targets = Array.from({ length: count + 1 }, (_, i) => (FULL * i) / count);
   // At zero the first stick already passes; asking for a hair above keeps that out of the
   // tie rule's way.
   targets[0] = 1e-6;
-  return { dist, targets, values: meanCounts(dist, targets), steps };
+  return { dist, lane, targets, values: meanCounts(dist, targets), steps };
 }
 
 /** Expected count against target for the three lanes, with simulated points on top. */
@@ -72,16 +74,17 @@ export class ExplorerView {
     this.dirty = true;
   }
 
-  setLanes(lanes: Dist[], target: number): void {
-    this.curves = lanes.map(curveFor);
-    this.points = [[], [], []];
+  /** One curve per distinct distribution; `lanes` says which lane each one is coloured as. */
+  setLanes(dists: Dist[], lanes: number[], target: number): void {
+    this.curves = dists.map((dist, k) => curveFor(dist, lanes[k]));
+    this.points = dists.map(() => []);
     this.target = target;
     this.dirty = true;
     this.updateReadout();
   }
 
-  addPoint(lane: number, point: ExplorerPoint): void {
-    this.points[lane].push(point);
+  addPoint(curve: number, point: ExplorerPoint): void {
+    this.points[curve]?.push(point);
     this.dirty = true;
   }
 
@@ -90,6 +93,7 @@ export class ExplorerView {
     const t = this.hover ?? this.target;
     const exact = this.curves.map((curve) => meanCounts(curve.dist, [t])[0]);
     const parts = this.curves.map((curve, i) => {
+      const lane = curve.lane + 1;
       const line = asymptote(curve.dist);
       const gap = exact[i] - (line.slope * t + line.intercept);
       const size = Math.abs(gap);
@@ -98,7 +102,7 @@ export class ExplorerView {
         : size < 1e-9
           ? ', on its line'
           : `, ${size < 0.0005 ? size.toExponential(1) : fixed(size, 4)} ${gap > 0 ? 'above' : 'below'} its line`;
-      return `<span><i style="background: var(--lane-${i + 1})"></i>${fixed(exact[i], 4)} sticks${tail}</span>`;
+      return `<span><i style="background: var(--lane-${lane})"></i>${fixed(exact[i], 4)} sticks${tail}</span>`;
     });
     this.readout.innerHTML =
       `<span>${this.hover === null ? 'At the current target of' : 'Target'} ${fixed(t, 2)} m:</span>` +
@@ -171,8 +175,8 @@ export class ExplorerView {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    this.curves.forEach((curve, i) => {
-      const colour = palette.lanes[i];
+    this.curves.forEach((curve) => {
+      const colour = palette.lanes[curve.lane];
       const { dist } = curve;
 
       if (!curve.steps) {
@@ -223,7 +227,7 @@ export class ExplorerView {
       for (const point of points) {
         if (point.target > span + 1e-9) continue;
         ctx.fillStyle = palette.surface;
-        ctx.strokeStyle = palette.lanes[i];
+        ctx.strokeStyle = palette.lanes[this.curves[i].lane];
         ctx.lineWidth = 1.75;
         ctx.beginPath();
         ctx.arc(x(point.target), y(point.mean), 3.5, 0, Math.PI * 2);

@@ -2,6 +2,8 @@ import { meanLength, type Dist, type Summary, type Theory } from '../sim';
 import { KIND_NAMES, describe, fixed, metres } from './format';
 
 export interface WhyLane {
+  /** What the lane is called on the page, such as "1,000 runs". */
+  label: string;
   dist: Dist;
   target: number;
   summary: Summary;
@@ -97,14 +99,14 @@ export class WhyView {
       const c = this.columns[i];
       const { theory, summary, target, dist } = lane;
       c.title.innerHTML = '';
-      c.title.append(KIND_NAMES[dist.kind]);
+      c.title.append(lane.label);
       const sub = el('small');
-      sub.textContent = describe(dist);
+      sub.textContent = `${KIND_NAMES[dist.kind]}: ${describe(dist)}`;
       c.title.append(sub);
 
       const total = measuredTotal(lane);
       c.totalLabel.innerHTML =
-        `<span>Rows end at</span>` +
+        `<span>Stacks end at</span>` +
         `<span><b>${has ? `${fixed(total, 3)} m` : '–'}</b> · theory ${fixed(theory.meanTotal, 3)} m</span>`;
       c.totalLane.style.width = pct(target, totalScale);
       c.totalOver.style.width = pct(Math.max(0, total - target), totalScale);
@@ -121,7 +123,7 @@ export class WhyView {
       c.stickBar.style.width = pct(theory.meanStick, stickScale);
 
       c.wald.textContent = has
-        ? `${fixed(summary.meanCount, 3)} sticks × ${metres(meanLength(dist))} = ${fixed(summary.meanCount * meanLength(dist), 3)} m, and the rows measured ${fixed(summary.meanTotal, 3)} m.`
+        ? `${fixed(summary.meanCount, 3)} sticks × ${metres(meanLength(dist))} = ${fixed(summary.meanCount * meanLength(dist), 3)} m, and the stacks measured ${fixed(summary.meanTotal, 3)} m.`
         : '';
     });
   }

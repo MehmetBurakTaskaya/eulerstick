@@ -1,6 +1,7 @@
 import { DIST_KINDS, meanLength, type Dist, type DistKind } from '../sim';
 import { KIND_NAMES, metres } from './format';
-import { LIMITS, defaultDist, sanitise, type AppState } from './state';
+import { int } from './format';
+import { BUDGETS, LIMITS, defaultDist, sanitise, type AppState } from './state';
 
 interface SliderSpec {
   label: string;
@@ -153,7 +154,7 @@ export function buildControls(
   targetLegend.textContent = 'Target';
   const target = slider(
     {
-      label: 'Row must pass',
+      label: 'Stack must pass',
       min: LIMITS.target[0],
       max: LIMITS.target[1],
       step: 0.05,
@@ -185,10 +186,24 @@ export function buildControls(
     for (const k of DIST_KINDS) kind.append(new Option(KIND_NAMES[k], k));
     kindRow.append(kindLabel, kind);
 
+    const budget = slider(
+      {
+        label: 'Runs',
+        min: 0,
+        max: BUDGETS.length - 1,
+        step: 1,
+        get: () => Math.max(0, BUDGETS.indexOf(getState().budgets[i])),
+        set: (index) => (getState().budgets[i] = BUDGETS[index]),
+        show: (index) => int(BUDGETS[index]),
+      },
+      onChange,
+    );
+    syncs.push(budget.sync);
+
     const body = document.createElement('div');
     const mean = document.createElement('p');
     mean.className = 'hint';
-    set.append(legend, kindRow, body, mean);
+    set.append(legend, budget.row, kindRow, body, mean);
     form.append(set);
 
     let built: DistKind | null = null;

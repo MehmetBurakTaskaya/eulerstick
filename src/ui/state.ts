@@ -2,6 +2,8 @@ import type { Dist, DistKind } from '../sim';
 
 export interface AppState {
   lanes: [Dist, Dist, Dist];
+  /** How many runs each lane does before it stops. */
+  budgets: [number, number, number];
   /** Target length in metres. */
   target: number;
   seed: number;
@@ -10,19 +12,19 @@ export interface AppState {
 }
 
 /**
- * Speeds. The slow ones lay one stick at a time; the fast ones finish whole runs, because
- * nobody can follow a stick that is on screen for a hundredth of a second.
+ * Playback is paced by the page: the first runs are laid stick by stick, then whole runs go
+ * by faster and faster. These are multipliers on that pace.
  */
-export const RATES: ReadonlyArray<{ per: 'stick' | 'run'; value: number }> = [
-  { per: 'stick', value: 2 },
-  { per: 'stick', value: 4 },
-  { per: 'stick', value: 8 },
-  { per: 'stick', value: 20 },
-  { per: 'run', value: 20 },
-  { per: 'run', value: 100 },
-  { per: 'run', value: 1000 },
-  { per: 'run', value: 10000 },
-];
+export const PACES: readonly number[] = [0.25, 0.5, 1, 2, 4];
+
+/** How many of the first runs are shown one stick at a time. */
+export const VISIBLE_RUNS = 12;
+
+/** Run budgets a lane can have: 10 to 10 million in 1-2-5 steps. */
+export const BUDGETS: readonly number[] = Array.from({ length: 19 }, (_, i) => {
+  const lead = [1, 2, 5][i % 3];
+  return lead * Math.pow(10, 1 + Math.floor(i / 3));
+});
 
 export const LIMITS = {
   target: [0.1, 10],
@@ -37,9 +39,10 @@ export const LIMITS = {
 export const DEFAULT_STATE: AppState = {
   lanes: [
     { kind: 'uniform', max: 1 },
-    { kind: 'exponential', mean: 0.5 },
-    { kind: 'fixed', length: 0.5 },
+    { kind: 'uniform', max: 1 },
+    { kind: 'uniform', max: 1 },
   ],
+  budgets: [10, 1000, 100000],
   target: 1,
   // The year the uniform case was set as a Putnam problem.
   seed: 1958,
@@ -47,7 +50,11 @@ export const DEFAULT_STATE: AppState = {
 };
 
 export function cloneState(state: AppState): AppState {
-  return { ...state, lanes: state.lanes.map((lane) => ({ ...lane })) as AppState['lanes'] };
+  return {
+    ...state,
+    lanes: state.lanes.map((lane) => ({ ...lane })) as AppState['lanes'],
+    budgets: [...state.budgets] as AppState['budgets'],
+  };
 }
 
 const clamp = (value: number, [min, max]: readonly [number, number]) =>
@@ -142,11 +149,18 @@ function decodeDist(raw: string | null, fallback: Dist): Dist {
   }
 }
 
+export function nearestBudget(value: number): number {
+  return BUDGETS.reduce((best, b) =>
+    Math.abs(Math.log(b / value)) < Math.abs(Math.log(best / value)) ? b : best,
+  );
+}
+
 const LANE_KEYS = ['a', 'b', 'c'] as const;
 
 export function encodeState(state: AppState): string {
   const params = new URLSearchParams();
   state.lanes.forEach((lane, i) => params.set(LANE_KEYS[i], encodeDist(lane)));
+  params.set('n', state.budgets.join('-'));
   params.set('t', String(state.target));
   params.set('seed', String(state.seed));
   params.set('rate', String(state.rate));
@@ -162,7 +176,14 @@ export function decodeState(query: string): AppState {
     const value = Number(raw);
     return Number.isFinite(value) ? clamp(value, range) : fallback;
   };
+  const budgets = [...d.budgets] as AppState['budgets'];
+  (params.get('n') ?? '').split('-').forEach((raw, i) => {
+    const value = Number(raw);
+    if (raw !== '' && Number.isFinite(value) && value > 0 && i < 3)
+      budgets[i] = nearestBudget(value);
+  });
   return {
+    budgets,
     lanes: d.lanes.map((lane, i) => decodeDist(params.get(LANE_KEYS[i]), { ...lane })) as [
       Dist,
       Dist,
@@ -170,19 +191,33 @@ export function decodeState(query: string): AppState {
     ],
     target: cm(number('t', d.target, LIMITS.target)),
     seed: Math.round(number('seed', d.seed, LIMITS.seed)),
-    rate: Math.round(number('rate', d.rate, [0, RATES.length - 1])),
+    rate: Math.round(number('rate', d.rate, [0, PACES.length - 1])),
   };
 }
 
+const EVEN: AppState['budgets'] = [1000, 1000, 1000];
+
 export const PRESETS: Record<string, (state: AppState) => void> = {
   default: () => {},
+  million: (state) => {
+    state.budgets = [100, 10000, 1000000];
+  },
+  cuts: (state) => {
+    // Three ways to cut the sticks, all averaging half a metre.
+    state.lanes = [
+      { kind: 'uniform', max: 1 },
+      { kind: 'exponential', mean: 0.5 },
+      { kind: 'fixed', length: 0.5 },
+    ];
+    state.budgets = [...EVEN];
+  },
   spread: (state) => {
-    // Three ways to average half a metre.
     state.lanes = [
       { kind: 'triangular', max: 1 },
       { kind: 'uniform', max: 1 },
       { kind: 'twopoint', short: 0.1, long: 0.9, pShort: 0.5 },
     ];
+    state.budgets = [...EVEN];
   },
   widths: (state) => {
     state.lanes = [
@@ -190,6 +225,7 @@ export const PRESETS: Record<string, (state: AppState) => void> = {
       { kind: 'uniform', max: 1 },
       { kind: 'uniform', max: 2 },
     ];
+    state.budgets = [...EVEN];
   },
   tie: (state) => {
     // A centimetre either side of the tie.
@@ -198,12 +234,13 @@ export const PRESETS: Record<string, (state: AppState) => void> = {
       { kind: 'fixed', length: 0.5 },
       { kind: 'fixed', length: 0.51 },
     ];
+    state.budgets = [...EVEN];
   },
   half: (state) => {
     state.target = 0.5;
   },
   long: (state) => {
     state.target = 10;
-    state.rate = 4;
+    state.budgets = [10, 1000, 10000];
   },
 };
