@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Eulerstick: how many random sticks does it take to pass one metre?</title>
+    <meta
+      name="description"
+      content="Lay sticks of random length end to end until they pass one metre, count them, start over. With lengths spread evenly between 0 and 1 m the average count is e = 2.718…, not 2. Three length distributions side by side, checked against exact theory."
+    />
+    <meta name="author" content="Mehmet Burak Taşkaya" />
+    <meta name="color-scheme" content="light dark" />
+    <meta property="og:title" content="How many random sticks does it take to pass one metre?" />
+    <meta
+      property="og:description"
+      content="The average stick is half a metre, and the answer is still not two. It is e. An interactive simulation with three length distributions, Wald's identity and the inspection paradox."
+    />
+    <meta property="og:type" content="website" />
+    <meta
+      property="og:image"
+      content="https://mehmetburaktaskaya.github.io/eulerstick/social-preview.png"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <script>
+      // Decided before the first paint, so a dark-mode visitor is not shown a white page first.
+      (function () {
+        var saved = null;
+        try {
+          saved = localStorage.getItem('theme');
+        } catch (e) {}
+        var dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = saved || (dark ? 'dark' : 'light');
+      })();
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#stage">Skip to the simulation</a>
+
+    <header class="masthead">
+      <div class="masthead-text">
+        <h1>How many sticks does it take to pass one metre?</h1>
+        <p class="deck">
+          Lay sticks of random length end to end until the row is longer than a metre. Count them.
+          Start over. The average stick is half a metre long, and the average count is not two.
+        </p>
+      </div>
+      <button class="quiet" id="theme-toggle" type="button" aria-label="Switch colour theme">
+        <span id="theme-label">Dark</span>
+      </button>
+    </header>
+
+    <main class="layout">
+      <section class="stage" id="stage" aria-label="Simulation">
+        <div class="transport">
+          <button class="primary" id="play" type="button" aria-keyshortcuts="Space">Pause</button>
+          <button id="step-stick" type="button" aria-keyshortcuts=".">One stick</button>
+          <button id="step-run" type="button" aria-keyshortcuts="/">One run</button>
+          <button id="more-runs" type="button" aria-keyshortcuts="K">1,000 more runs</button>
+          <div class="stepper" role="group" aria-label="Speed">
+            <button id="slower" type="button" aria-label="Slower" aria-keyshortcuts="[">−</button>
+            <output id="rate" aria-live="off"></output>
+            <button id="faster" type="button" aria-label="Faster" aria-keyshortcuts="]">+</button>
+          </div>
+          <button id="restart" type="button" aria-keyshortcuts="R">Restart</button>
+
+          <div class="seed">
+            <label for="seed">Seed</label>
+            <input id="seed" type="number" min="0" max="999999" step="1" inputmode="numeric" />
+            <button id="reseed" type="button" aria-keyshortcuts="N">New seed</button>
+          </div>
+        </div>
+
+        <p class="clock" id="clock"></p>
+
+        <div id="lanes"></div>
+
+        <div class="verdict" id="verdict" aria-live="polite">
+          <p class="verdict-line" id="verdict-line"></p>
+          <p class="verdict-detail" id="verdict-detail"></p>
+        </div>
+
+        <div class="tries" aria-label="Setups to try">
+          <span class="tries-label">Try</span>
+          <button type="button" data-preset="default">The default three</button>
+          <button type="button" data-preset="spread">Three ways to average half a metre</button>
+          <button type="button" data-preset="widths">Uniform sticks, three widths</button>
+          <button type="button" data-preset="tie">A centimetre either side of the tie</button>
+          <button type="button" data-preset="half">A half-metre target</button>
+          <button type="button" data-preset="long">A ten-metre target</button>
+        </div>
+
+        <div class="legend" aria-label="Legend">
+          <ul>
+            <li>
+              <svg viewBox="0 0 44 16" aria-hidden="true">
+                <rect x="1" y="4" width="13" height="8" rx="1.5" fill="var(--lane-1)" />
+                <rect
+                  x="15"
+                  y="4"
+                  width="9"
+                  height="8"
+                  rx="1.5"
+                  fill="var(--lane-1)"
+                  opacity="0.55"
+                />
+                <rect x="25" y="4" width="18" height="8" rx="1.5" fill="var(--accent)" />
+              </svg>
+              <span>Sticks in the order laid; the last one is the stick that crosses</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 1v14" stroke="currentColor" stroke-width="2" />
+              </svg>
+              <span>The target</span>
+            </li>
+            <li>
+              <svg viewBox="0 0 28 16" aria-hidden="true">
+                <path d="M2 8h24" stroke="var(--accent)" stroke-width="3" />
+              </svg>
+              <span>Overshoot: how far past the target the row ends</span>
+            </li>
+          </ul>
+          <p>
+            Each lane lays its own row along the same scale. The wide row is the run in progress,
+            the thin rows under it are the runs before, newest on top. All three lanes are handed
+            the same random numbers and turn them into lengths in their own way, so the third stick
+            of a run is, say, the longest in every lane at once. A row that lands exactly on the
+            target has not passed it and gets one more stick.
+          </p>
+        </div>
+      </section>
+
+      <aside class="settings" aria-label="Settings">
+        <details id="settings-details">
+          <summary>Settings</summary>
+          <form id="settings" onsubmit="return false;"></form>
+          <div class="settings-actions">
+            <button id="copy-link" type="button">Copy link to this setup</button>
+            <button id="reset" type="button">Reset settings</button>
+            <button id="shortcuts-open" type="button" aria-keyshortcuts="?">
+              Keyboard shortcuts
+            </button>
+          </div>
+        </details>
+      </aside>
+
+      <section class="panel why" id="why" aria-labelledby="why-title">
+        <div class="panel-head">
+          <h2 id="why-title">Why is it not two?</h2>
+          <p>
+            Two average sticks make the target, so two feels right. The catch is in the stopping
+            rule. A run never ends at the line, only past it, so the finished rows are longer than
+            the target on average, and by Wald’s identity that average length is the mean count
+            times the mean stick. And the stick that happens to lie across the line is not a typical
+            stick: a long stick covers more of the scale than a short one, so the line is more
+            likely to fall under a long one. Statisticians call this the inspection paradox.
+          </p>
+        </div>
+        <div class="trio" id="why-grid"></div>
+        <p class="panel-summary" id="why-summary"></p>
+      </section>
+
+      <section class="panel settle" id="settle" aria-labelledby="settle-title">
+        <div class="panel-head">
+          <h2 id="settle-title">The average takes its time</h2>
+          <p>
+            The upper chart follows the running average of each lane against the number of runs, on
+            a logarithmic axis. The dashed line is the exact answer and the shaded funnel is two
+            standard errors either side of it, which is where the average should be about nineteen
+            times out of twenty at any given moment. An average of 3.6 after ten runs is not bad
+            luck and 2.72 after a thousand is not good luck; both are inside the funnel. The lower
+            chart counts how often each number of sticks came up, with the exact probability marked
+            on every bar.
+          </p>
+        </div>
+        <div class="trio" id="settle-grid"></div>
+      </section>
+
+      <section class="panel proof" id="proof" aria-labelledby="proof-title">
+        <div class="panel-head">
+          <h2 id="proof-title">Where the e comes from</h2>
+          <p>
+            Take sticks drawn evenly between 0 and 1 m and a target of 1 m. Two sticks are a point
+            in a square, one length along each side, and they still fit under a metre when the point
+            lies below the diagonal: half the square. Three sticks are a point in a cube and fit
+            when it lies in the corner cut off by the plane through three vertices, a pyramid with a
+            sixth of the volume. In general <var>n</var> sticks fit with probability
+            1/<var>n</var>!, and the expected count is the sum of those probabilities.
+          </p>
+        </div>
+        <div class="panel-controls">
+          <button class="primary" id="proof-more" type="button">Drop 500 more points</button>
+          <button id="proof-clear" type="button">Clear</button>
+          <p id="proof-status" role="status"></p>
+        </div>
+        <div class="proof-grid">
+          <figure>
+            <canvas
+              id="proof-square"
+              role="img"
+              aria-label="Unit square with sampled points; points below the diagonal are two sticks that fit under one metre"
+            ></canvas>
+            <figcaption id="proof-square-note"></figcaption>
+          </figure>
+          <figure>
+            <canvas
+              id="proof-cube"
+              role="img"
+              aria-label="Unit cube with sampled points; points in the corner pyramid are three sticks that fit under one metre"
+            ></canvas>
+            <figcaption id="proof-cube-note"></figcaption>
+          </figure>
+          <div class="proof-sum">
+            <table id="proof-table">
+              <caption>
+                Chance that the first
+                <var>n</var>
+                sticks still fit
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col"><var>n</var></th>
+                  <th scope="col">exact</th>
+                  <th scope="col">value</th>
+                  <th scope="col">in these points</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+              <tfoot></tfoot>
+            </table>
+            <p class="proof-note" id="proof-note"></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel explorer" id="explorer" aria-labelledby="explorer-title">
+        <div class="panel-head">
+          <h2 id="explorer-title">Move the target</h2>
+          <p>
+            The expected count for every target from 0 to 10 m, one curve per lane, computed from
+            the formulas and not from the runs. The dots are simulated,
+            <span id="explorer-runs"></span> runs each. For uniform sticks up to 1 m the curve is
+            e<sup><var>t</var></sup> as far as one metre, leaves it there with a visible corner, and
+            then settles onto the straight line 2<var>t</var> + 2/3 so quickly that by three metres
+            the two cannot be told apart.
+          </p>
+        </div>
+        <div class="panel-controls">
+          <button id="explorer-zoom" type="button" aria-pressed="false">
+            Zoom to the first 3 m
+          </button>
+          <p id="explorer-status" role="status"></p>
+        </div>
+        <div class="chart-wrap">
+          <canvas
+            id="explorer-canvas"
+            role="img"
+            aria-label="Expected number of sticks against target length for the three lanes"
+          ></canvas>
+        </div>
+        <p class="chart-readout" id="explorer-readout" aria-live="off"></p>
+        <p class="panel-summary" id="explorer-summary"></p>
+      </section>
+
+      <section class="panel digits" id="digits" aria-labelledby="digits-title">
+        <div class="panel-head">
+          <h2 id="digits-title">A very slow way to compute e</h2>
+          <p>
+            If the average count is e, then counting sticks is a way to compute e. Here a background
+            thread does nothing else: uniform sticks up to 1 m, a 1 m target, millions of runs. The
+            error of an average shrinks like one over the square root of the number of runs, so
+            every further correct digit costs a hundred times the work of the one before.
+          </p>
+        </div>
+        <div class="panel-controls">
+          <button class="primary" id="digits-toggle" type="button">Pause</button>
+          <button id="digits-restart" type="button">Start over</button>
+          <p id="digits-status" role="status"></p>
+        </div>
+        <div class="digits-grid">
+          <dl class="readout">
+            <div class="readout-main">
+              <dt>Estimate of e</dt>
+              <dd id="digits-estimate">–</dd>
+            </div>
+            <div>
+              <dt>Runs</dt>
+              <dd id="digits-runs">0</dd>
+            </div>
+            <div>
+              <dt>Standard error</dt>
+              <dd id="digits-se">–</dd>
+            </div>
+            <div>
+              <dt>Off by</dt>
+              <dd id="digits-error">–</dd>
+            </div>
+            <div>
+              <dt>Digits right</dt>
+              <dd id="digits-right">–</dd>
+            </div>
+          </dl>
+          <div class="chart-wrap">
+            <canvas
+              id="digits-canvas"
+              role="img"
+              aria-label="Absolute error of the estimate against the number of runs, both on logarithmic axes"
+            ></canvas>
+          </div>
+        </div>
+        <p class="panel-summary" id="digits-note"></p>
+      </section>
+
+      <section class="panel how" aria-labelledby="how-title">
+        <h2 id="how-title">How it works</h2>
+        <div class="prose">
+          <div>
+            <h3>The rule</h3>
+            <p>
+              Sticks <var>X</var><sub>1</sub>, <var>X</var><sub>2</sub>, … are drawn independently
+              from one distribution of lengths. <var>S</var><sub>n</sub> is the total of the first
+              <var>n</var>, and the count for a target <var>t</var> is the first <var>n</var> at
+              which the row is strictly longer than the target:
+            </p>
+            <p class="equation">
+              <var>N</var> = min { <var>n</var> : <var>S</var><sub>n</sub> &gt; <var>t</var> }
+            </p>
+            <p>
+              A row that lands exactly on the target has not passed it. That never happens with
+              continuous lengths and decides everything with fixed ones: two sticks of exactly half
+              a metre reach one metre without passing it, so that lane always needs three.
+            </p>
+            <h3>Uniform sticks up to 1 m</h3>
+            <p>
+              The first <var>n</var> sticks fit under a target <var>x</var> ≤ 1 with the volume of a
+              corner of the <var>n</var>-dimensional cube:
+            </p>
+            <p class="equation">
+              P(<var>N</var> &gt; <var>n</var>) = P(<var>S</var><sub>n</sub> ≤ <var>x</var>) =
+              <var>x</var><sup>n</sup> / <var>n</var>!
+            </p>
+            <p>
+              The mean of a count is the sum of these tail probabilities, which is the series of the
+              exponential function:
+            </p>
+            <p class="equation">
+              E[<var>N</var>] = Σ<sub>n ≥ 0</sub> <var>x</var><sup>n</sup> / <var>n</var>! =
+              e<sup>x</sup>, &nbsp; and for <var>x</var> = 1: &nbsp; E[<var>N</var>] = e
+            </p>
+            <p>At one metre the count has the distribution</p>
+            <p class="equation">
+              P(<var>N</var> = <var>n</var>) = (<var>n</var> − 1) / <var>n</var>!, &nbsp;
+              Var(<var>N</var>) = 3e − e² ≈ 0.766
+            </p>
+            <p>
+              so half of all runs take two sticks, a third take three, an eighth take four, and one
+              run in thirty takes five.
+            </p>
+            <h3>Longer targets</h3>
+            <p>
+              Conditioning on the first stick gives the renewal equation for the expected count
+              <var>m</var>(<var>t</var>), with <var>m</var> = 0 for negative arguments:
+            </p>
+            <p class="equation">
+              <var>m</var>(<var>t</var>) = 1 + ∫<sub>0</sub><sup>1</sup> <var>m</var>(<var>t</var> −
+              <var>u</var>) d<var>u</var>
+            </p>
+            <p>Solving it one metre at a time gives</p>
+            <p class="equation">
+              <var>m</var>(<var>t</var>) = Σ<sub>k = 0</sub><sup>⌊t⌋</sup> (−1)<sup>k</sup> (<var
+                >t</var
+              >
+              − <var>k</var>)<sup>k</sup> e<sup>t − k</sup> / <var>k</var>!
+            </p>
+            <p>
+              For example <var>m</var>(2) = e² − e ≈ 4.671. For a long target every renewal process
+              with a spread-out length distribution approaches a straight line,
+            </p>
+            <p class="equation">
+              <var>m</var>(<var>t</var>) → <var>t</var>/<var>μ</var> + E[<var>X</var>²] /
+              (2<var>μ</var>²), &nbsp; here 2<var>t</var> + 2/3
+            </p>
+            <p>
+              where <var>μ</var> is the mean stick. The first term is the guess everybody makes. The
+              second is what the guess leaves out.
+            </p>
+            <h3>The other distributions</h3>
+            <p>
+              <strong>Exponential</strong>, mean <var>μ</var>: the stick ends form a Poisson
+              process, so <var>N</var> − 1 is a Poisson count with mean <var>t</var>/<var>μ</var>
+              and E[<var>N</var>] = 1 + <var>t</var>/<var>μ</var> exactly, for every target.
+              <strong>Fixed</strong> length <var>c</var>: <var>N</var> = ⌊<var>t</var>/<var>c</var>⌋
+              + 1 every time. <strong>Triangular</strong> on (0, <var>W</var>), symmetric: such a
+              stick is two uniform sticks of up to <var>W</var>/2 glued together, so its tail
+              probabilities are every second one of the uniform case. <strong>Two lengths</strong>:
+              a sum over the binomial number of short sticks. For uniform sticks beyond a few metres
+              the alternating sum above cancels badly, so the page integrates the distribution
+              function of the row piece by piece instead; the tests check that the two agree.
+            </p>
+          </div>
+          <div>
+            <h3>Where the row ends</h3>
+            <p>Wald’s identity holds for any stopping rule that does not look into the future:</p>
+            <p class="equation">E[<var>S</var><sub>N</sub>] = E[<var>N</var>] · E[<var>X</var>]</p>
+            <p>
+              With uniform sticks and a 1 m target the rows end at e/2 ≈ 1.359 m on average, an
+              overshoot of 0.359 m. Read the other way round, the identity is the answer to “why not
+              two”: the mean count is the mean finished length divided by the mean stick, and the
+              finished length is the target plus the overshoot, never the target itself.
+            </p>
+            <h3>The stick that crosses</h3>
+            <p>
+              For a length density <var>f</var> the mean length of the crossing stick follows from
+              the renewal function:
+            </p>
+            <p class="equation">
+              E[<var>X</var><sub>N</sub>] = <var>μ</var> <var>m</var>(<var>t</var>) − ∫<sub>0</sub
+              ><sup>t</sup> <var>r</var> <var>f</var>(<var>r</var>) <var>m</var>(<var>t</var> −
+              <var>r</var>) d<var>r</var>
+            </p>
+            <p>
+              For uniform sticks and a 1 m target this is 2 − e/2 ≈ 0.641 m, against 0.5 m for a
+              stick picked blindly. On a long row it tends to the length-biased mean
+              E[<var>X</var>²]/E[<var>X</var>], which is 2/3 m for uniform sticks and exactly twice
+              the mean for exponential ones.
+            </p>
+            <h3>Random numbers</h3>
+            <p>
+              Each run has a generator of its own, derived from the seed and the run number, and all
+              three lanes read the same numbers from it. A lane turns a number <var>u</var> between
+              0 and 1 into a length through the inverse of its distribution function, so lanes
+              differ only in what they make of the same luck. One consequence: the three lanes are
+              not independent of each other, although each of them on its own is exactly right.
+            </p>
+            <h3>What this leaves out</h3>
+            <ul>
+              <li>
+                Sticks are independent, have no width, and lie perfectly end to end. Nothing is
+                measured with error.
+              </li>
+              <li>
+                “Passing” means strictly longer than the target, with a tolerance of a millionth of
+                a millimetre so that ten sticks of 0.1 m count as exactly one metre despite binary
+                arithmetic.
+              </li>
+              <li>
+                The triangular distribution is symmetric with its peak in the middle; the two-length
+                and fixed kinds live on a centimetre grid.
+              </li>
+              <li>
+                The funnel in the convergence chart uses the exact standard deviation and is a
+                statement about each run count separately. Over a long enough stretch the average
+                will leave it now and then, about one moment in twenty.
+              </li>
+              <li>
+                The drawing cuts rows off at the right edge of the scale. Exponential sticks have no
+                longest length, and a run can end far outside the picture; its numbers are still
+                counted in full.
+              </li>
+              <li>
+                Numbers come from a pseudo-random generator (sfc32, 53 bits per number), which is
+                more than good enough for the handful of digits a simulation like this can deliver.
+              </li>
+            </ul>
+            <h3>Where this comes from</h3>
+            <p>
+              The uniform case was problem A3 of the 18th William Lowell Putnam Competition (1958),
+              which asked for a proof that the expected count is e. It is stated without proof at
+              ProofWiki, “Number of Random Fractional Reals whose Total Exceeds 1”. K. G. Russell,
+              “On the number of uniform random variables which must be added to exceed a given
+              level”, <cite>Journal of Applied Probability</cite> 20 (1983), 172–177, gives the
+              distribution of the count for any target. B. Ćurgus and R. I. Jewett, “An unexpected
+              limit of expected values”, <cite>Expositiones Mathematicae</cite> 25 (2007), 1–20,
+              treat the expected count through the delay equation <var>m</var>′(<var>t</var>) =
+              <var>m</var>(<var>t</var>) − <var>m</var>(<var>t</var> − 1); the closed form and the
+              limit 2<var>t</var> + 2/3 are quoted from there by J. Geneson, “Asymptotic bounds on
+              renewal process stopping times”, arXiv:1605.00277 (2016).
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      <p>
+        Made by
+        <a href="https://github.com/MehmetBurakTaskaya" rel="author">Mehmet Burak Taşkaya</a>, as
+        one of a few small simulations that each look at a single question.
+        <a href="https://github.com/MehmetBurakTaskaya/eulerstick">Source on GitHub</a>, MIT
+        licensed.
+      </p>
+    </footer>
+
+    <dialog id="shortcuts" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title">Keyboard shortcuts</h2>
+      <dl>
+        <div>
+          <dt><kbd>Space</kbd></dt>
+          <dd>Play or pause</dd>
+        </div>
+        <div>
+          <dt><kbd>.</kbd></dt>
+          <dd>Pause and lay one stick</dd>
+        </div>
+        <div>
+          <dt><kbd>/</kbd></dt>
+          <dd>Pause and finish one run</dd>
+        </div>
+        <div>
+          <dt><kbd>K</kbd></dt>
+          <dd>1,000 more runs at once</dd>
+        </div>
+        <div>
+          <dt><kbd>[</kbd> <kbd>]</kbd></dt>
+          <dd>Slower or faster</dd>
+        </div>
+        <div>
+          <dt><kbd>R</kbd></dt>
+          <dd>Restart from zero runs</dd>
+        </div>
+        <div>
+          <dt><kbd>N</kbd></dt>
+          <dd>New seed</dd>
+        </div>
+        <div>
+          <dt><kbd>T</kbd></dt>
+          <dd>Light or dark theme</dd>
+        </div>
+        <div>
+          <dt><kbd>?</kbd></dt>
+          <dd>This list</dd>
+        </div>
+      </dl>
+      <form method="dialog">
+        <button class="primary" type="submit">Close</button>
+      </form>
+    </dialog>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
