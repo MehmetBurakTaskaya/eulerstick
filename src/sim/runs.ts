@@ -1,7 +1,8 @@
 import { createRng, seedState, type Rng } from './rng';
 
-/** Sticks are drawn evenly between 0 and this length, in metres. */
-export const LONGEST_STICK = 1;
+/** The stack has to grow taller than this, in metres. */
+export const TARGET = 1;
+/** Sticks are drawn evenly between 0 and 1 m, so the average stick is half a metre. */
 export const MEAN_STICK = 0.5;
 
 export interface RunResult {
@@ -14,7 +15,7 @@ export interface RunResult {
 }
 
 /** One run: sticks until the stack is taller than the target. */
-export function simulateRun(target: number, rng: Rng, out?: RunResult): RunResult {
+export function simulateRun(rng: Rng, out?: RunResult): RunResult {
   let total = 0;
   let count = 0;
   let last: number;
@@ -22,7 +23,7 @@ export function simulateRun(target: number, rng: Rng, out?: RunResult): RunResul
     last = rng.next();
     total += last;
     count += 1;
-  } while (total <= target);
+  } while (total <= TARGET);
   const result = out ?? { count: 0, total: 0, last: 0 };
   result.count = count;
   result.total = total;
@@ -36,7 +37,7 @@ export function rngOfRun(seed: number, run: number): Rng {
 }
 
 /** The sticks of one run, in the order they are stacked. */
-export function sticksOfRun(target: number, seed: number, run: number): number[] {
+export function sticksOfRun(seed: number, run: number): number[] {
   const rng = rngOfRun(seed, run);
   const sticks: number[] = [];
   let total = 0;
@@ -44,7 +45,7 @@ export function sticksOfRun(target: number, seed: number, run: number): number[]
     const length = rng.next();
     sticks.push(length);
     total += length;
-  } while (total <= target);
+  } while (total <= TARGET);
   return sticks;
 }
 
@@ -91,19 +92,14 @@ export function mergeTally(into: Tally, from: Tally): void {
 }
 
 /** Many runs from one generator, for work that does not need to address runs one by one. */
-export function simulateMany(
-  target: number,
-  rng: Rng,
-  runs: number,
-  tally: Tally = createTally(),
-): Tally {
+export function simulateMany(rng: Rng, runs: number, tally: Tally = createTally()): Tally {
   const scratch: RunResult = { count: 0, total: 0, last: 0 };
-  for (let i = 0; i < runs; i++) addRun(tally, simulateRun(target, rng, scratch));
+  for (let i = 0; i < runs; i++) addRun(tally, simulateRun(rng, scratch));
   return tally;
 }
 
 /**
- * A 1 m target with the generator written into the loop. It draws exactly the numbers
+ * The same count with the generator written into the loop. It draws exactly the numbers
  * simulateMany would from the same stream (a test holds it to that) and is several times
  * faster, which matters at a hundred million runs.
  */
@@ -134,7 +130,7 @@ export function countClassic(
       c = (c + t) | 0;
       total += (high * 2097152 + (t >>> 11)) / 9007199254740992;
       count += 1;
-    } while (total <= 1);
+    } while (total <= TARGET);
     sumCount += count;
     sumCount2 += count * count;
   }
@@ -153,7 +149,7 @@ export interface Summary {
   meanLast: number;
 }
 
-export function summarise(tally: Tally, target: number): Summary {
+export function summarise(tally: Tally): Summary {
   const n = tally.runs;
   const meanCount = n > 0 ? tally.sumCount / n : NaN;
   const varCount =
@@ -165,7 +161,7 @@ export function summarise(tally: Tally, target: number): Summary {
     varCount,
     seCount: Math.sqrt(varCount / n),
     meanTotal,
-    meanOvershoot: meanTotal - target,
+    meanOvershoot: meanTotal - TARGET,
     meanLast: n > 0 ? tally.sumLast / n : NaN,
   };
 }

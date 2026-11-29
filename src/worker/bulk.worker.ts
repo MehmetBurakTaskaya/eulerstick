@@ -1,33 +1,20 @@
 /// <reference lib="webworker" />
-import { countClassic, createRng, simulateMany, summarise } from '../sim';
+import { countClassic } from '../sim';
 
 export type BulkRequest =
-  | { type: 'digits'; id: number; seed: number; from: number; runs: number }
-  | { type: 'explore'; id: number; seed: number; targets: number[]; runs: number }
-  | { type: 'cancel'; job: 'digits' | 'explore' };
+  { type: 'digits'; id: number; seed: number; from: number; runs: number } | { type: 'cancel' };
 
-export type BulkReply =
-  | {
-      type: 'digits';
-      id: number;
-      /** Index of the next chunk, to resume from. */
-      next: number;
-      runs: number;
-      sumCount: number;
-      sumCount2: number;
-      done: boolean;
-    }
-  | {
-      type: 'explore';
-      id: number;
-      target: number;
-      mean: number;
-      se: number;
-      done: boolean;
-    };
+export interface BulkReply {
+  id: number;
+  /** Index of the next chunk, to resume from. */
+  next: number;
+  runs: number;
+  sumCount: number;
+  sumCount2: number;
+  done: boolean;
+}
 
 const DIGIT_STREAM = 1_000_000_000;
-const EXPLORE_STREAM = 2_000_000_000;
 
 /**
  * Chunks start small so the first estimates arrive at once, double until a million runs and
@@ -37,20 +24,19 @@ function chunkSize(index: number): number {
   return Math.min(1_000_000, 1000 * Math.pow(2, Math.floor(index / 2)));
 }
 
-const active = { digits: 0, explore: 0 };
+let active = 0;
 const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const send = (reply: BulkReply) => (self as DedicatedWorkerGlobalScope).postMessage(reply);
 
 async function digits(request: Extract<BulkRequest, { type: 'digits' }>): Promise<void> {
   let index = request.from;
   let left = request.runs;
-  while (left > 0 && active.digits === request.id) {
+  while (left > 0 && active === request.id) {
     const size = Math.min(left, chunkSize(index));
     const tally = countClassic(request.seed, DIGIT_STREAM + index, size);
     index += 1;
     left -= size;
     send({
-      type: 'digits',
       id: request.id,
       next: index,
       runs: tally.runs,
@@ -63,33 +49,12 @@ async function digits(request: Extract<BulkRequest, { type: 'digits' }>): Promis
   }
 }
 
-async function explore(request: Extract<BulkRequest, { type: 'explore' }>): Promise<void> {
-  const { targets } = request;
-  for (let k = 0; k < targets.length; k++) {
-    if (active.explore !== request.id) return;
-    const rng = createRng(request.seed, EXPLORE_STREAM + k);
-    const summary = summarise(simulateMany(targets[k], rng, request.runs), targets[k]);
-    send({
-      type: 'explore',
-      id: request.id,
-      target: targets[k],
-      mean: summary.meanCount,
-      se: summary.seCount,
-      done: k === targets.length - 1,
-    });
-    await pause();
-  }
-}
-
 self.addEventListener('message', (event: MessageEvent<BulkRequest>) => {
   const request = event.data;
   if (request.type === 'cancel') {
-    active[request.job] = 0;
-  } else if (request.type === 'digits') {
-    active.digits = request.id;
-    void digits(request);
+    active = 0;
   } else {
-    active.explore = request.id;
-    void explore(request);
+    active = request.id;
+    void digits(request);
   }
 });

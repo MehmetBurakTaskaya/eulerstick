@@ -16,24 +16,24 @@ import {
 
 describe('seeded runs', () => {
   it('gives the same sticks for the same seed and run number', () => {
-    expect(sticksOfRun(1, 2718, 41)).toEqual(sticksOfRun(1, 2718, 41));
-    const a = simulateMany(1, createRng(5, 1), 5000);
-    const b = simulateMany(1, createRng(5, 1), 5000);
+    expect(sticksOfRun(2718, 41)).toEqual(sticksOfRun(2718, 41));
+    const a = simulateMany(createRng(5, 1), 5000);
+    const b = simulateMany(createRng(5, 1), 5000);
     expect(a.sumCount).toBe(b.sumCount);
     expect(a.sumTotal).toBe(b.sumTotal);
     expect(Array.from(a.hist)).toEqual(Array.from(b.hist));
   });
 
   it('gives different sticks for another seed or another run', () => {
-    const base = sticksOfRun(3, 2718, 0);
-    expect(sticksOfRun(3, 2719, 0)).not.toEqual(base);
-    expect(sticksOfRun(3, 2718, 1)).not.toEqual(base);
+    const base = sticksOfRun(2718, 0);
+    expect(sticksOfRun(2719, 0)).not.toEqual(base);
+    expect(sticksOfRun(2718, 1)).not.toEqual(base);
   });
 
   it('agrees between the stick list and the summary of the same run', () => {
     for (let run = 0; run < 200; run++) {
-      const sticks = sticksOfRun(2, 9, run);
-      const result = simulateRun(2, rngOfRun(9, run));
+      const sticks = sticksOfRun(9, run);
+      const result = simulateRun(rngOfRun(9, run));
       expect(result.count).toBe(sticks.length);
       expect(result.last).toBe(sticks[sticks.length - 1]);
       expect(result.total).toBeCloseTo(
@@ -45,10 +45,11 @@ describe('seeded runs', () => {
 
   it('stops with the first stick that passes the target and not before', () => {
     for (let run = 0; run < 500; run++) {
-      const sticks = sticksOfRun(2.5, 77, run);
+      const sticks = sticksOfRun(77, run);
       const total = sticks.reduce((a, b) => a + b, 0);
-      expect(total).toBeGreaterThan(2.5);
-      expect(total - sticks[sticks.length - 1]).toBeLessThanOrEqual(2.5);
+      expect(total).toBeGreaterThan(1);
+      expect(total - sticks[sticks.length - 1]).toBeLessThanOrEqual(1);
+      expect(total).toBeLessThan(2);
     }
   });
 
@@ -72,28 +73,28 @@ describe('seeded runs', () => {
   });
 
   it('counts with the inlined generator exactly as the general loop does', () => {
-    const general = simulateMany(1, createRng(1958, 12345), 20000);
+    const general = simulateMany(createRng(1958, 12345), 20000);
     const fast = countClassic(1958, 12345, 20000);
     expect(fast.sumCount).toBe(general.sumCount);
     expect(fast.sumCount2).toBe(general.sumCount2);
   });
 
   it('merges tallies by adding them', () => {
-    const a = simulateMany(1, createRng(1, 1), 1000);
-    const b = simulateMany(1, createRng(1, 2), 500);
+    const a = simulateMany(createRng(1, 1), 1000);
+    const b = simulateMany(createRng(1, 2), 500);
     const both = createTally();
     mergeTally(both, a);
     mergeTally(both, b);
     expect(both.runs).toBe(1500);
     expect(both.sumCount).toBe(a.sumCount + b.sumCount);
-    expect(summarise(both, 1).meanTotal).toBeCloseTo((a.sumTotal + b.sumTotal) / 1500, 12);
+    expect(summarise(both).meanTotal).toBeCloseTo((a.sumTotal + b.sumTotal) / 1500, 12);
   });
 });
 
 describe('lanes with a run budget', () => {
   const lane = (budget: number, seed = 1958) => {
     const track = createTrack();
-    advanceTrack(track, 1, seed, budget);
+    advanceTrack(track, seed, budget);
     return track;
   };
 
@@ -103,7 +104,7 @@ describe('lanes with a run budget', () => {
       expect(track.tally.runs).toBe(budget);
       expect(track.at[track.at.length - 1]).toBeLessThanOrEqual(budget);
       // Asking again for the same number of runs adds nothing.
-      advanceTrack(track, 1, 1958, budget);
+      advanceTrack(track, 1958, budget);
       expect(track.tally.runs).toBe(budget);
     }
   });
@@ -112,14 +113,14 @@ describe('lanes with a run budget', () => {
     const short = lane(10);
     const middle = lane(1000);
     const long = createTrack();
-    advanceTrack(long, 1, 1958, 10);
+    advanceTrack(long, 1958, 10);
     expect(long.tally.sumCount).toBe(short.tally.sumCount);
     expect(long.tally.sumTotal).toBe(short.tally.sumTotal);
     expect(Array.from(long.tally.hist)).toEqual(Array.from(short.tally.hist));
-    advanceTrack(long, 1, 1958, 1000);
+    advanceTrack(long, 1958, 1000);
     expect(long.tally.sumCount).toBe(middle.tally.sumCount);
     expect(long.tally.sumTotal).toBe(middle.tally.sumTotal);
-    advanceTrack(long, 1, 1958, 20000);
+    advanceTrack(long, 1958, 20000);
     // The running average recorded along the way passes through the shorter lanes' results.
     expect(long.mean[long.at.indexOf(10)]).toBe(short.tally.sumCount / 10);
   });
@@ -127,7 +128,7 @@ describe('lanes with a run budget', () => {
   it('is the same in one go or in pieces, and different for another seed', () => {
     const whole = lane(5000);
     const pieces = createTrack();
-    for (const stop of [1, 7, 300, 4999, 5000]) advanceTrack(pieces, 1, 1958, stop);
+    for (const stop of [1, 7, 300, 4999, 5000]) advanceTrack(pieces, 1958, stop);
     expect(pieces.tally.sumCount).toBe(whole.tally.sumCount);
     expect(pieces.tally.sumCount2).toBe(whole.tally.sumCount2);
     expect(pieces.mean).toEqual(whole.mean);
@@ -137,7 +138,7 @@ describe('lanes with a run budget', () => {
   it('matches the list of sticks run by run', () => {
     const track = lane(50);
     let sticks = 0;
-    for (let run = 0; run < 50; run++) sticks += sticksOfRun(1, 1958, run).length;
+    for (let run = 0; run < 50; run++) sticks += sticksOfRun(1958, run).length;
     expect(track.tally.sumCount).toBe(sticks);
   });
 

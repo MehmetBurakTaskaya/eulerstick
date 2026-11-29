@@ -33,9 +33,9 @@ export function record(track: Track, run: RunResult): void {
  * Run k is therefore the same run in every lane that shares the seed: a lane with a budget
  * of 1,000 runs starts with exactly the ten runs of a 10-run lane.
  */
-export function advanceTrack(track: Track, target: number, seed: number, upTo: number): void {
+export function advanceTrack(track: Track, seed: number, upTo: number): void {
   const scratch: RunResult = { count: 0, total: 0, last: 0 };
   for (let run = track.tally.runs; run < upTo; run++) {
-    record(track, simulateRun(target, rngOfRun(seed, run), scratch));
+    record(track, simulateRun(rngOfRun(seed, run), scratch));
   }
 }
