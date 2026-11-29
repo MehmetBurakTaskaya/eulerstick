@@ -3,16 +3,14 @@
  * Usage: npm run measure -- [runs per case]
  */
 import {
-  ASYMPTOTE,
   advanceTrack,
-  closedFormMeanCount,
   countClassic,
   createRng,
   createTrack,
   matchingDigits,
   simulateMany,
   summarise,
-  theoryOf,
+  THEORY,
 } from '../src/sim';
 
 const runs = Number(process.argv[2] ?? 1_000_000);
@@ -21,14 +19,14 @@ const SEED = 1958;
 const title = (text: string) => console.log(`\n${text}\n${'-'.repeat(text.length)}`);
 const f = (x: number, digits = 4) => x.toFixed(digits);
 const pad = (text: string | number, width: number) => String(text).padStart(width);
-const SD = Math.sqrt(theoryOf(1).varCount);
+const SD = Math.sqrt(THEORY.varCount);
 
 title(`1. The page's default: one experiment after 10 up to a million runs (seed ${SEED})`);
 {
   const track = createTrack();
   console.log('       runs   average    off by    standard error   digits right');
   for (const budget of [10, 100, 1000, 10_000, 100_000, 1_000_000]) {
-    advanceTrack(track, 1, SEED, budget);
+    advanceTrack(track, SEED, budget);
     const mean = track.tally.sumCount / budget;
     console.log(
       `  ${pad(budget, 9)}   ${f(mean, 5)}   ${pad(f(mean - Math.E, 5), 8)}   ${f(SD / Math.sqrt(budget), 5)}          ${matchingDigits(mean, Math.E)}`,
@@ -51,7 +49,7 @@ title('2. How often a lane lands close to e: seeds 0 to 19,999 for each budget')
     let worst = 0;
     for (let seed = 0; seed < seeds; seed++) {
       const track = createTrack();
-      advanceTrack(track, 1, seed, budget);
+      advanceTrack(track, seed, budget);
       const off = track.tally.sumCount / budget - Math.E;
       if (Math.abs(off) <= 0.1) near += 1;
       if (Math.abs(off) <= 0.01) nearer += 1;
@@ -67,11 +65,11 @@ title('2. How often a lane lands close to e: seeds 0 to 19,999 for each budget')
   }
 }
 
-title(`3. The series against the runs, 1 m target (${runs} runs, seed ${SEED})`);
+title(`3. The series against the runs (${runs} runs, seed ${SEED})`);
 {
-  const tally = simulateMany(1, createRng(SEED, 200), runs);
-  const theory = theoryOf(1);
-  const s = summarise(tally, 1);
+  const tally = simulateMany(createRng(SEED, 200), runs);
+  const theory = THEORY;
+  const s = summarise(tally);
   console.log(
     '  n   1/n!      sum so far   share needing more than n   share needing exactly n   (n - 1)/n!',
   );
@@ -90,20 +88,7 @@ title(`3. The series against the runs, 1 m target (${runs} runs, seed ${SEED})`)
   console.log(`  crossing stick ${f(s.meanLast)} m   exact 2 - e/2 = ${f(theory.meanCrossing)}`);
 }
 
-title(`4. Other targets (${runs} runs each)`);
-{
-  console.log('  target   sticks    ± se     closed form   2t + 2/3   closed form - line');
-  [0.5, 1, 2, 3, 3.5, 5, 10].forEach((t, i) => {
-    const s = summarise(simulateMany(t, createRng(SEED, 300 + i), runs), t);
-    const exact = closedFormMeanCount(t);
-    const straight = ASYMPTOTE.slope * t + ASYMPTOTE.intercept;
-    console.log(
-      `  ${pad(t, 6)}   ${pad(f(s.meanCount), 7)}   ${f(s.seCount)}   ${pad(f(exact, 5), 9)}   ${pad(f(straight, 5), 8)}   ${(exact - straight).toExponential(2)}`,
-    );
-  });
-}
-
-title('5. Computing e the slow way (1 m target, the stream the page uses)');
+title('4. Computing e the slow way (the stream the page uses)');
 {
   // The same chunk sizes and streams as the worker, so these are the numbers the page shows.
   const chunk = (index: number) => Math.min(1_000_000, 1000 * Math.pow(2, Math.floor(index / 2)));

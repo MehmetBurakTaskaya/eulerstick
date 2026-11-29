@@ -188,8 +188,8 @@ try {
 
   // Hero: the first ten runs stacked stick by stick with the page's own single-stick step,
   // so every frame is one stick further; then the page plays on by itself and is
-  // photographed as it accelerates to the end. Narrow enough for the settings rail to fold
-  // away, wide enough for the three lanes to stand side by side.
+  // photographed as it accelerates to the end. Wide enough for the three lanes
+  // to stand side by side.
   {
     const context = await browser.newContext({
       viewport: { width: 900, height: 1500 },
@@ -271,14 +271,6 @@ try {
   };
   await still('light', '', async (page) => {
     await page.locator('#stage').screenshot({ path: resolve(media, 'run-light.png') });
-    await page.locator('#explorer').evaluate((el) => el.scrollIntoView({ block: 'start' }));
-    await page
-      .locator('#explorer-status')
-      .filter({ hasText: 'simulated points' })
-      .waitFor({ timeout: 60000 });
-    await page.locator('#explorer-zoom').click();
-    await page.waitForTimeout(300);
-    await page.locator('#explorer').screenshot({ path: resolve(media, 'explorer-light.png') });
   });
   await still('dark', '', async (page) => {
     await page.locator('#proof').evaluate((el) => el.scrollIntoView({ block: 'start' }));
@@ -287,7 +279,7 @@ try {
     await page.waitForTimeout(300);
     await page.locator('#proof').screenshot({ path: resolve(media, 'proof-dark.png') });
   });
-  console.log('run-light.png, explorer-light.png, proof-dark.png');
+  console.log('run-light.png, proof-dark.png');
 
   // Social preview: the SVG is drawn inside the app's own page so that it gets the same fonts.
   {
