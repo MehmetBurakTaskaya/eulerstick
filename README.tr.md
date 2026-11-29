@@ -1,6 +1,6 @@
 # Eulerstick
 
-**Bir metreyi geçmek için rastgele uzunlukta kaç çubuk gerekir?** Çubukları üst üste diz, yığın bir metreyi geçince say, baştan başla. Uzunluklar 0 ile 1 m arasında eşit olasılıkla dağılıyorsa ortalama sayı 2 değil, e = 2,71828… olur; aynı deneyi 10, 1.000 ve 100.000 kez yapan üç şerit de ortalamanın oraya ne kadar yavaş vardığını gösterir.
+**Bir metreyi geçmek için rastgele uzunlukta kaç çubuk gerekir?** Her biri 0 ile 1 m arasında rastgele uzunlukta çubukları, yığın bir metreyi geçene kadar üst üste diz; say; baştan başla. Ortalama sayı 2 değil, e = 2,71828… olur; aynı deneyi 10, 1.000 ve 100.000 kez yapan üç şerit de ortalamanın oraya ne kadar yavaş vardığını gösterir.
 
 [English](README.md) | **Türkçe**
 
@@ -14,14 +14,13 @@ Bilinen bir matematiksel sonuç var: 0 ile 1 m arasında rastgele uzunlukta çub
 
 ## İçinde ne var
 
-- **Üç şerit, tek deney.** Her şerit çubukları dikey bir ölçeğin yanında üst üste dizer ve yığın hedefi geçince yenisine başlar. Varsayılan durumda üçü de 0 ile 1 m arasında tekdüze uzunluk çeker; yalnızca koşu sayıları farklıdır: 10, 1.000 ve 100.000 (10 ile 10 milyon arasında ayarlanabilir).
+- **Üç şerit, tek deney.** Her şerit çubukları dikey bir ölçeğin yanında üst üste dizer ve yığın hedefi geçince yenisine başlar. Şeritlerin tek farkı koşu sayısıdır: varsayılan 10, 1.000 ve 100.000; 10 ile 10 milyon arasında ayarlanabilir.
 - **İç içe koşular.** k numaralı koşu her şeritte aynı koşudur; aynı tohumla her şeridin ilk 10 koşusu aynı 10 koşudur, uzun iki şeridin ilk 1.000 koşusu da aynı 1.000 koşudur. Üç ortalama, tek bir deneyin üç ayrı andaki hâlidir.
 - **Hızlanan oynatma.** İlk on iki koşu çubuk çubuk dizilir; sonrasında koşular bütün hâlinde ve giderek hızlanarak geçer. Şerit, koşu sayısı dolunca durur ve son ortalamasını, e'den uzaklığını ve kaç basamağın tuttuğunu gösterir.
 - **Şeritlerin altında tek grafik.** Logaritmik eksende o ana kadarki ortalamalar, kesin değerin çevresinde iki standart hatalık huni içinde; her şeridin durduğu yerde bir direk.
-- **Çubukları kesmenin başka yolları.** Her şerit (0, L) üzerinde tekdüze, üstel, simetrik üçgen, seçilen olasılıkla iki sabit uzunluk ya da tek sabit uzunluk dağılımına çevrilebilir; dağılımı farklı şeritler de aynı rastgele sayıları paylaşır. "Three ways to cut the sticks" hazır ayarı tekdüze, üstel ve yarım metrelik sabit çubukları yan yana koyar.
+- **e nereden geliyor.** Üç adımda ve tek formülde akıl yürütme; 1/2 ile 1/6'nın ardındaki geometri, bir karede ve bir küpte örneklenen noktalarla; serinin her 1/n! terimini ve o ana kadarki toplamı, n'den fazla çubuk gerektiren koşuların ölçülen payının yanına koyan bir tablo.
 - **Neden iki değil?** Yığınların gerçekte nerede bittiği ve çizgiyi geçen çubuğun ne kadar uzun olduğu; Wald özdeşliği ve uzunluk yanlı örnekleme (denetim paradoksu) kuramıyla karşılaştırmalı.
-- **Ortalama acele etmez.** Aynı grafik şerit şerit; altında da çubuk sayısının histogramı, çubukların üstünde kesin olasılıklarla.
-- **e nereden geliyor.** İspatın resmi: iki çubuk, birim karede rastgele bir nokta köşegenin altındaysa bir metreye sığar (1/2); üç çubuk, küpte rastgele bir nokta köşedeki piramidin içindeyse (1/6); n çubuk 1/n! olasılıkla; bunların toplamı da e eder.
+- **Ortalama acele etmez.** Yakınsama grafiği şerit şerit; altında da çubuk sayısının histogramı, çubukların üstünde kesin olasılıklarla.
 - **Hedefi oynat.** 0 ile 10 m arasındaki her hedef için kesin beklenen sayı, üstünde benzetim noktalarıyla: bir metreye kadar e^t, orada bir köşe, sonra 2t + 2/3 doğrusu.
 - **e'yi hesaplamanın çok yavaş bir yolu.** Çubuk saymaktan başka iş yapmayan bir Web Worker; tahmin, standart hatası ve doğru basamak sayısıyla.
 
@@ -29,38 +28,41 @@ Bilinen bir matematiksel sonuç var: 0 ile 1 m arasında rastgele uzunlukta çub
 
 ## Model
 
-$X_1, X_2, \dots$ çubukları, ortalaması $\mu$ olan tek bir uzunluk dağılımından bağımsız çekilir ve $S_n = X_1 + \dots + X_n$ olur. $t$ hedefi için sayı, yığının hedeften kesin olarak yüksek olduğu ilk $n$'dir:
+$X_1, X_2, \dots$ çubukları 0 ile 1 m arasından bağımsız ve eşit olasılıkla çekilir; $S_n = X_1 + \dots + X_n$ olur. $t$ hedefi için sayı, yığının hedeften yüksek olduğu ilk $n$'dir:
 
 $$N = \min\{\, n : S_n > t \,\}$$
 
-Tam hedefe denk gelen yığın hedefi geçmiş sayılmaz. Sürekli uzunluklarda bu hiç olmaz; sabit uzunluklarda cevabı bu belirler.
+### Cevap neden e
 
-### (0, 1) üzerinde tekdüze uzunluklar
+Hedef 1 m olsun. Akıl yürütme üç adımdır.
 
-$x \le 1$ hedefi için ilk $n$ çubuk, $n$ boyutlu birim küpün bir köşesinin hacmi kadar olasılıkla sığar; bir sayının ortalaması da kuyruk olasılıklarının toplamıdır:
+1. **İlk $n$ çubuğun hâlâ bir metreyi geçmemiş olma olasılığı $1/n!$'dir.** İki çubuk birim karede bir noktadır ve nokta köşegenin altındaysa sığar: karenin yarısı. Üç çubuk birim küpte bir noktadır ve köşedeki piramidin içindeyse sığar: küpün altıda biri. $n$ boyutta bu köşenin hacmi $1/n!$'dir.
 
-$$P(N > n) = P(S_n \le x) = \frac{x^n}{n!}, \qquad E[N] = \sum_{n \ge 0} \frac{x^n}{n!} = e^x$$
+   $$P(N > n) = P(S_n \le 1) = \frac{1}{n!}$$
 
-$x = 1$ için $E[N] = e$ çıkar ve
+2. **Beklenen çubuk sayısı, bu olasılıkların** $n = 0, 1, 2, \dots$ **üzerinden toplamıdır**; çünkü $n + 1$ numaralı çubuk, tam da ilk $n$ çubuk hedefi geçmediğinde gerekir.
 
-$$P(N = n) = \frac{n-1}{n!}, \qquad \operatorname{Var}(N) = 3e - e^2 \approx 0{,}766$$
+   $$E[N] = \sum_{n \ge 0} P(N > n)$$
 
-Daha uzun hedeflerde beklenen sayı $m(t) = E[N]$, $m(t) = 1 + \int_0^1 m(t-u)\,du$ yenileme denklemini sağlar (negatif argümanlarda $m = 0$); çözümü
+3. **Bu toplam e'nin serisidir.**
 
-$$m(t) = \sum_{k=0}^{\lfloor t \rfloor} \frac{(-1)^k (t-k)^k e^{\,t-k}}{k!}, \qquad m(2) = e^2 - e, \qquad m(t) \to 2t + \tfrac{2}{3}$$
+   $$E[N] = 1 + 1 + \frac{1}{2!} + \frac{1}{3!} + \frac{1}{4!} + \dots = e = 2{,}71828\ldots$$
 
-Bu limit, bir ızgaraya yığılmamış her uzunluk dağılımı için geçerli olan $m(t) \to t/\mu + E[X^2]/(2\mu^2)$ sonucunun özel hâlidir.
+Kısmi toplamlar 1, 2, 2,5, 2,6667, 2,7083, 2,7167, 2,7181, 2,71825, 2,71828 diye gider. Sayfa bunları terim terim, koşuların verdiğiyle yan yana gösterir; bir milyon koşudan (`npm run measure`):
 
-İşaret değiştiren toplam on metre dolayından sonra basamaklarını sadeleşmeye kaptırır; sayının dağılımında bu çok daha erken olur. Bu yüzden `src/sim/theory.ts`, $S_n$'nin dağılım fonksiyonunu her birim aralık için Bernstein biçiminde bir polinom olarak tutar ve bir sonrakini integral alarak bulur; bunda sadeleşme yoktur. Testler bunu 10 m'ye kadar kapalı formülle karşılaştırır.
+| $n$ |  $1/n!$ | O ana kadarki toplam | $n$'den fazla çubuk gerektiren koşuların payı |
+| --: | ------: | -------------------: | --------------------------------------------: |
+|   0 |       1 |                    1 |                                       1,00000 |
+|   1 |       1 |                    2 |                                       1,00000 |
+|   2 | 0,50000 |              2,50000 |                                       0,49926 |
+|   3 | 0,16667 |              2,66667 |                                       0,16583 |
+|   4 | 0,04167 |              2,70833 |                                       0,04119 |
+|   5 | 0,00833 |              2,71667 |                                       0,00831 |
+|   6 | 0,00139 |              2,71806 |                                       0,00139 |
+|   7 | 0,00020 |              2,71825 |                                       0,00020 |
+|   8 | 0,00002 |              2,71828 |                                       0,00002 |
 
-### Öteki dağılımlar
-
-| Uzunluklar                       | Sayı                                                                                                           |
-| -------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Üstel, ortalama $\mu$            | $N - 1$, ortalaması $t/\mu$ olan Poisson'dur; her hedef için $E[N] = 1 + t/\mu$                                |
-| Sabit, $c$                       | her seferinde $N = \lfloor t/c \rfloor + 1$                                                                    |
-| $(0, W)$ üzerinde simetrik üçgen | böyle bir çubuk $(0, W/2)$ üzerinde iki tekdüze çubuğun toplamıdır; $P(N > n)$, $2n$ çubuklu tekdüze kuyruktur |
-| İki uzunluk                      | birinci uzunluktaki çubukların binom sayısı üzerinden sonlu bir toplam                                         |
+Sayının kendi dağılımı $P(N = n) = (n-1)/n!$, varyansı $3e - e^2 \approx 0{,}766$'dır.
 
 ### Kaç koşudan sonra ne kadar yakın
 
@@ -70,23 +72,29 @@ $$\mathrm{SE} = \frac{\sigma}{\sqrt{n}}, \qquad \sigma = \sqrt{3e - e^2} \approx
 
 Bu, 10 koşu için 0,28, 1.000 koşu için 0,028, 100.000 koşu için 0,0028 eder: bir basamak daha için yüz kat koşu.
 
+### Başka hedefler
+
+$x \le 1$ hedefi için aynı akıl yürütme $P(N > n) = x^n/n!$ ve $E[N] = e^x$ verir. Daha uzun hedeflerde beklenen sayı $m(t) = E[N]$, $m(t) = 1 + \int_0^1 m(t-u)\,du$ yenileme denklemini sağlar (negatif argümanlarda $m = 0$); çözümü
+
+$$m(t) = \sum_{k=0}^{\lfloor t \rfloor} \frac{(-1)^k (t-k)^k e^{\,t-k}}{k!}, \qquad m(2) = e^2 - e, \qquad m(t) \to 2t + \tfrac{2}{3}$$
+
+İşaret değiştiren toplam on metre dolayından sonra basamaklarını sadeleşmeye kaptırır; sayının dağılımında bu çok daha erken olur. Bu yüzden `src/sim/theory.ts`, $S_n$'nin dağılım fonksiyonunu her metre için Bernstein biçiminde bir polinom olarak tutar ve bir sonrakini integral alarak bulur; bunda sadeleşme yoktur. Testler bunu 10 m'ye kadar kapalı formülle karşılaştırır.
+
 ### Yığın nerede biter, çizgiyi hangi çubuk geçer
 
 Wald özdeşliği biten yığının ortalama yüksekliğini, dolayısıyla ortalama taşmayı verir:
 
-$$E[S_N] = E[N]\,\mu, \qquad E[S_N] - t = \text{ortalama taşma}$$
+$$E[S_N] = E[N] \cdot \tfrac{1}{2}, \qquad \text{1 m için: } \frac{e}{2} \approx 1{,}359 \text{ m}$$
 
-$f$ yoğunluklu uzunluklar için çizgiyi geçen çubuğun ortalama uzunluğu
+Çizgiyi geçen çubuğun ortalama uzunluğu
 
-$$E[X_N] = \mu\, m(t) - \int_0^t r f(r)\, m(t-r)\, dr$$
+$$E[X_N] = \frac{m(t)}{2} - \int_0^{\min(t,1)} r\, m(t-r)\, dr$$
 
-olur; tekdüze çubuklar ve 1 m hedef için $2 - e/2 \approx 0{,}641$ m, üstel çubuklar için $\mu\,(2 - e^{-t/\mu})$. Yüksek bir yığında uzunluk yanlı ortalamaya, $E[X^2]/\mu$'ye yaklaşır.
+olur; 1 m için $2 - e/2 \approx 0{,}641$ m eder ve yüksek bir yığında uzunluk yanlı ortalamaya, $E[X^2]/E[X] = 2/3$ m'ye yaklaşır.
 
 ### Neleri dışarıda bırakıyor
 
 - Çubuklar bağımsızdır, eni yoktur, kusursuzca üst üste durur; hiçbir şey hatayla ölçülmez.
-- "Geçmek" için $10^{-9}$ m'lik bir pay vardır; böylece 0,1 m'lik on çubuk kayan noktalı aritmetikte de tam bir metre sayılır.
-- Üçgen dağılım yalnızca simetriktir. Sabit ve iki uzunluklu çubuklar santimetre ızgarasındadır.
 - Huni her koşu sayısı için ayrı ayrı geçerli bir ifadedir (orada yaklaşık %95); yolun tamamı için birden değil.
 - Üç şerit aynı rastgele sayıları paylaşır, yani birbirinden bağımsız değildir. Her biri tek başına kesindir.
 - İlk on iki koşudan sonra her kümenin yalnızca son yığını çizilir; yine de her koşu sayılır.
@@ -107,30 +115,28 @@ Bütün sayılar `npm run measure` çıktısıdır; aksi yazmıyorsa durum baş�
    Son iki satır arasındaki on kat koşu hiçbir şey kazandırmadı: ortalama e'den azıcık uzaklaştı, yine de standart hatasının içinde kaldı.
 
 2. **On koşu bir piyango.** 20.000 farklı tohumda 10 koşuluk şerit, e'nin 0,1 yakınına %27,2 oranında düştü; en uzağı 1,38 şaştı. Bu 10 koşuluk ortalamaların yayılımı 0,2770 çıktı (kuram: 0,875/√10 = 0,2767) ve %95,7'si iki standart hatanın içinde kaldı. 1.000 koşuluk şerit, 20.000 tohumun birkaçı dışında hepsinde e'nin 0,1 yakınındaydı (en uzağı 0,118), %28,4'ünde 0,01 yakınındaydı.
-3. **"İki" iki yerde çöküyor.** Tekdüze yığınlar ortalamada 1 m'de değil 1,3591 m'de bitti (Wald: e/2 = 1,3591); çizginin üstünde duran çubuk ortalama 0,6407 m çıktı (kuram: 2 − e/2 = 0,6409), rastgele seçilen bir çubuk ise 0,5 m'dir.
-4. **Çubukların nasıl kesildiği önemli, yayılım tek başına cevapları sıralamıyor.** Ortalama 0,5 m ve 1 m hedefle: üçgen 2,5866 (kesin 2,5870), tekdüze 2,7179 (2,7183), 0,1 m ile 0,9 m arasında yazı tura 2,9981 (2,9990), üstel 2,9996 (3). Tam 0,5 m'lik çubuklardan her seferinde 3 gerekiyor, çünkü ikisi çizgiye ancak ulaşıyor; 0,49 m ile yine 3, 0,51 m ile 2.
-5. **Doğru neredeyse hemen devralıyor.** Tekdüze çubuklar için kesin sayı 2t + 2/3 doğrusunun 1 m'de 0,052, 2 m'de 0,0041 üstünde, 3 m'de 0,0001 altında; 10 m'de aradaki fark 2 × 10⁻¹⁰. 2 m'de benzetim: 4,6721 ± 0,0012; e² − e = 4,6708.
+3. **Seri satır satır ortaya çıkıyor.** Bir milyon koşunun %49,93'ü ikiden fazla çubuk gerektirdi (1/2! = %50), %16,58'i üçten fazla (1/3! = %16,67), %4,12'si dörtten fazla (%4,17), %0,83'ü beşten fazla (%0,83). Bu kümenin ortalaması 2,7162 ± 0,0009 çıktı; e'nin iki standart hatadan biraz fazla altında, ki aşağı yukarı elli kümeden biri böyle yapar.
+4. **"İki" iki yerde çöküyor.** Aynı kümede yığınlar ortalamada 1 m'de değil 1,3588 m'de bitti (Wald: e/2 = 1,3591); çizginin üstünde duran çubuk ortalama 0,6405 m çıktı (kuram: 2 − e/2 = 0,6409), rastgele seçilen bir çubuk ise 0,5 m'dir.
+5. **Doğru neredeyse hemen devralıyor.** Kesin sayı 2t + 2/3 doğrusunun 1 m'de 0,052, 2 m'de 0,0041 üstünde, 3 m'de 0,0001 altında; 10 m'de aradaki fark 2 × 10⁻¹⁰. 2 m'de benzetim: 4,6721 ± 0,0012; e² − e = 4,6708.
 6. **e'yi hesaplamak için umutsuz bir yol.** Worker'ın 200 milyon koşusu 2,71834 veriyor: dört doğru basamak. Hata 0,875/√koşu gibi küçülüyor; on basamak için yaklaşık 3 × 10¹⁸ koşu gerekirdi.
 
 ![Açık temada bitmiş varsayılan deney: 10 koşudan sonra 2,90, 1.000 koşudan sonra 2,741, 100.000 koşudan sonra 2,7191](docs/media/run-light.png)
 
-![Çubukları kesmenin üç yolu: tekdüze, üstel ve yarım metrelik sabit çubuklar, her biri 1.000 koşu](docs/media/cuts-dark.png)
-
-![İspat paneli: birim karede ve birim küpte örneklenen noktalar ve 1/n! tablosu](docs/media/proof-dark.png)
+![İspat paneli: üç adım, birim karede ve birim küpte örneklenen noktalar ve terim terim seri](docs/media/proof-dark.png)
 
 ![İlk üç metre için hedefe karşı beklenen sayı](docs/media/explorer-light.png)
 
 ## Kontroller
 
-| Kontrol                          | Ne yapar                                                                                |
-| -------------------------------- | --------------------------------------------------------------------------------------- |
-| Play / Pause, One stick, One run | kendi kendine oynatır, tek çubuk dizer ya da tek koşuyu bitirir                         |
-| 1,000 more runs, Skip to the end | bin koşu ileri atlar ya da bütün şeritleri sonuna götürür                               |
-| − / +                            | oynatma hızı; normalin çeyreğinden dört katına                                          |
-| Restart, Seed, New seed          | sıfır koşudan yeniden başlatır; aynı tohum hep aynı koşuları verir                      |
-| Şerit menüleri ve ayar sütunu    | her şeridin koşu sayısı, uzunluk dağılımı ve parametreleri; 0,1 ile 10 m arasında hedef |
-| Try                              | sekiz hazır kurulum                                                                     |
-| Copy link                        | bütün kurulum adres satırındaki sorgu dizgisindedir                                     |
+| Kontrol                          | Ne yapar                                                           |
+| -------------------------------- | ------------------------------------------------------------------ |
+| Play / Pause, One stick, One run | kendi kendine oynatır, tek çubuk dizer ya da tek koşuyu bitirir    |
+| 1,000 more runs, Skip to the end | bin koşu ileri atlar ya da bütün şeritleri sonuna götürür          |
+| − / +                            | oynatma hızı; normalin çeyreğinden dört katına                     |
+| Restart, Seed, New seed          | sıfır koşudan yeniden başlatır; aynı tohum hep aynı koşuları verir |
+| Ayar sütunu                      | her şeridin koşu sayısı; 0,1 ile 10 m arasında hedef               |
+| Try                              | dört hazır kurulum                                                 |
+| Copy link                        | bütün kurulum adres satırındaki sorgu dizgisindedir                |
 
 | Tuş     | İşlev                                       |
 | ------- | ------------------------------------------- |
@@ -163,7 +169,7 @@ Model `src/sim` içindedir ve sayfaya erişemez (bir ESLint kuralı bunu korur);
 
 ## Yol haritası
 
-- Simetrik olmayan üçgen dağılım ve elle çizilen bir uzunluk histogramı.
+- İsteğe bağlı bir ek olarak başka uzunluk dağılımları.
 - Taşmanın yalnızca ortalaması değil, dağılımı.
 - Aynı soru, toplamlar yerine çarpımlar için.
 

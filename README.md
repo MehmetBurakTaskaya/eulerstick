@@ -1,6 +1,6 @@
 # Eulerstick
 
-**How many sticks of random length does it take to pass one metre?** Stack sticks until the stack is taller than a metre, count them, start over. With lengths spread evenly between 0 and 1 m the average count is not 2 but e = 2.71828…, and three lanes doing 10, 1,000 and 100,000 runs of the same experiment show how slowly the average gets there.
+**How many sticks of random length does it take to pass one metre?** Stack sticks, each a random length between 0 and 1 m, until the stack is taller than a metre; count them; start over. The average count is not 2 but e = 2.71828…, and three lanes doing 10, 1,000 and 100,000 runs of the same experiment show how slowly the average gets there.
 
 **English** | [Türkçe](README.tr.md)
 
@@ -14,14 +14,13 @@ There is a known mathematical result: lay sticks of random length between 0 and 
 
 ## What is in it
 
-- **Three lanes, one experiment.** Each lane stacks sticks against a vertical scale and starts a new stack when one has passed the target. By default all three draw uniform lengths between 0 and 1 m and differ only in how many runs they do: 10, 1,000 and 100,000 (adjustable from 10 to 10 million).
+- **Three lanes, one experiment.** Each lane stacks sticks against a vertical scale and starts a new stack when one has passed the target. The lanes differ only in how many runs they do: 10, 1,000 and 100,000 by default, adjustable from 10 to 10 million.
 - **Nested runs.** Run number k is the same run in every lane, so with one seed the first 10 runs of every lane are the same 10 runs and the first 1,000 runs of the two longer lanes are the same 1,000. The three averages are one experiment read off at three moments.
 - **Playback that speeds up.** The first dozen runs are stacked stick by stick; after that whole runs go by faster and faster. A lane stops at its budget and shows its final average, its distance from e and how many digits agree.
 - **One chart under the lanes.** The running averages on a logarithmic axis, inside a funnel of two standard errors around the exact value, with a post where each lane stops.
-- **Other ways to cut the sticks.** Every lane can be switched to uniform on (0, L), exponential, symmetric triangular, two fixed lengths with a chosen probability, or one fixed length, and lanes with different distributions still share their random numbers. "Three ways to cut the sticks" puts uniform, exponential and fixed half-metre sticks side by side.
+- **Where the e comes from.** The argument in three steps and one formula, the geometry behind 1/2 and 1/6 as sampled points in a square and a cube, and a table that puts each term 1/n! of the series and its running sum beside the measured share of runs that needed more than n sticks.
 - **Why is it not two?** Where the stacks actually end, and how long the stick that crosses the line is, measured against Wald's identity and the length-biased (inspection paradox) theory.
-- **The average takes its time.** The same chart lane by lane, and a histogram of the count with the exact probabilities marked on the bars.
-- **Where the e comes from.** The proof as a picture: two sticks fit under a metre when a random point of the unit square lies under the diagonal (1/2), three when a random point of the cube lies in a corner pyramid (1/6), n with probability 1/n!, and the sum of those is e.
+- **The average takes its time.** The convergence chart lane by lane, and a histogram of the count with the exact probabilities marked on the bars.
 - **Move the target.** The exact expected count for every target from 0 to 10 m with simulated points on top: e^t up to one metre, a corner there, and then the straight line 2t + 2/3.
 - **A very slow way to compute e.** A Web Worker that does nothing but count sticks, with the estimate, its standard error and the number of correct digits.
 
@@ -29,38 +28,41 @@ There is a known mathematical result: lay sticks of random length between 0 and 
 
 ## The model
 
-Sticks $X_1, X_2, \dots$ are independent draws from one length distribution with mean $\mu$, and $S_n = X_1 + \dots + X_n$. For a target $t$ the count is the first $n$ at which the stack is strictly taller than the target:
+Sticks $X_1, X_2, \dots$ are drawn independently and evenly between 0 and 1 m, and $S_n = X_1 + \dots + X_n$. For a target $t$ the count is the first $n$ at which the stack is taller than the target:
 
 $$N = \min\{\, n : S_n > t \,\}$$
 
-A stack that lands exactly on the target has not passed it. With continuous lengths that never happens. With fixed lengths it decides the answer.
+### Why the answer is e
 
-### Uniform lengths on (0, 1)
+Take a target of 1 m. The argument has three steps.
 
-For a target $x \le 1$ the first $n$ sticks fit with the volume of a corner of the $n$-dimensional unit cube, and the mean of a count is the sum of its tail probabilities:
+1. **The chance that the first $n$ sticks have still not passed one metre is $1/n!$.** Two sticks are a point in the unit square and fit when the point lies under the diagonal: half the square. Three sticks are a point in the unit cube and fit when it lies in a corner pyramid: a sixth of the cube. In $n$ dimensions the corner has volume $1/n!$.
 
-$$P(N > n) = P(S_n \le x) = \frac{x^n}{n!}, \qquad E[N] = \sum_{n \ge 0} \frac{x^n}{n!} = e^x$$
+   $$P(N > n) = P(S_n \le 1) = \frac{1}{n!}$$
 
-At $x = 1$ this gives $E[N] = e$, with
+2. **The expected number of sticks is the sum of those chances** over $n = 0, 1, 2, \dots$, because stick number $n + 1$ is needed exactly when the first $n$ have not passed.
 
-$$P(N = n) = \frac{n-1}{n!}, \qquad \operatorname{Var}(N) = 3e - e^2 \approx 0.766$$
+   $$E[N] = \sum_{n \ge 0} P(N > n)$$
 
-For longer targets the expected count $m(t) = E[N]$ satisfies the renewal equation $m(t) = 1 + \int_0^1 m(t-u)\,du$ (with $m = 0$ for negative arguments), which solves to
+3. **That sum is the series for e.**
 
-$$m(t) = \sum_{k=0}^{\lfloor t \rfloor} \frac{(-1)^k (t-k)^k e^{\,t-k}}{k!}, \qquad m(2) = e^2 - e, \qquad m(t) \to 2t + \tfrac{2}{3}$$
+   $$E[N] = 1 + 1 + \frac{1}{2!} + \frac{1}{3!} + \frac{1}{4!} + \dots = e = 2.71828\ldots$$
 
-The limit is a special case of $m(t) \to t/\mu + E[X^2]/(2\mu^2)$, which holds for every length distribution that is not concentrated on a grid.
+The partial sums are 1, 2, 2.5, 2.6667, 2.7083, 2.7167, 2.7181, 2.71825, 2.71828. The page shows them term by term next to what the runs give; from a million runs (`npm run measure`):
 
-The alternating sum loses its digits to cancellation beyond ten metres or so, and the same happens much earlier for the distribution of the count. `src/sim/theory.ts` therefore keeps the distribution function of $S_n$ as one polynomial per unit interval in Bernstein form and gets the next one by integration, which involves no cancellation. The tests check this against the closed form up to 10 m.
+| $n$ |  $1/n!$ | Sum so far | Share of runs needing more than $n$ sticks |
+| --: | ------: | ---------: | -----------------------------------------: |
+|   0 |       1 |          1 |                                    1.00000 |
+|   1 |       1 |          2 |                                    1.00000 |
+|   2 | 0.50000 |    2.50000 |                                    0.49926 |
+|   3 | 0.16667 |    2.66667 |                                    0.16583 |
+|   4 | 0.04167 |    2.70833 |                                    0.04119 |
+|   5 | 0.00833 |    2.71667 |                                    0.00831 |
+|   6 | 0.00139 |    2.71806 |                                    0.00139 |
+|   7 | 0.00020 |    2.71825 |                                    0.00020 |
+|   8 | 0.00002 |    2.71828 |                                    0.00002 |
 
-### The other distributions
-
-| Lengths                          | Count                                                                                                           |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Exponential, mean $\mu$          | $N - 1$ is Poisson with mean $t/\mu$, so $E[N] = 1 + t/\mu$ for every target                                    |
-| Fixed, $c$                       | $N = \lfloor t/c \rfloor + 1$, every time                                                                       |
-| Symmetric triangular on $(0, W)$ | such a stick is the sum of two uniform sticks on $(0, W/2)$, so $P(N > n)$ is the uniform tail with $2n$ sticks |
-| Two lengths                      | a finite sum over the binomial number of sticks of the first length                                             |
+The count itself has the distribution $P(N = n) = (n-1)/n!$ and variance $3e - e^2 \approx 0.766$.
 
 ### How close after how many runs
 
@@ -70,23 +72,29 @@ $$\mathrm{SE} = \frac{\sigma}{\sqrt{n}}, \qquad \sigma = \sqrt{3e - e^2} \approx
 
 That is 0.28 for 10 runs, 0.028 for 1,000 and 0.0028 for 100,000: a hundred times the runs for one more digit.
 
+### Other targets
+
+For a target $x \le 1$ the same argument gives $P(N > n) = x^n/n!$ and $E[N] = e^x$. For longer targets the expected count $m(t) = E[N]$ satisfies the renewal equation $m(t) = 1 + \int_0^1 m(t-u)\,du$ (with $m = 0$ for negative arguments), which solves to
+
+$$m(t) = \sum_{k=0}^{\lfloor t \rfloor} \frac{(-1)^k (t-k)^k e^{\,t-k}}{k!}, \qquad m(2) = e^2 - e, \qquad m(t) \to 2t + \tfrac{2}{3}$$
+
+The alternating sum loses its digits to cancellation beyond ten metres or so, and the same happens much earlier for the distribution of the count. `src/sim/theory.ts` therefore keeps the distribution function of $S_n$ as one polynomial per metre in Bernstein form and gets the next one by integration, which involves no cancellation. The tests check this against the closed form up to 10 m.
+
 ### Where the stack ends, and the stick that crosses
 
 Wald's identity gives the mean height of a finished stack, and with it the mean overshoot:
 
-$$E[S_N] = E[N]\,\mu, \qquad E[S_N] - t = \text{mean overshoot}$$
+$$E[S_N] = E[N] \cdot \tfrac{1}{2}, \qquad \text{at 1 m: } \frac{e}{2} \approx 1.359 \text{ m}$$
 
-For a length density $f$ the mean length of the stick that crosses the line is
+The mean length of the stick that crosses the line is
 
-$$E[X_N] = \mu\, m(t) - \int_0^t r f(r)\, m(t-r)\, dr$$
+$$E[X_N] = \frac{m(t)}{2} - \int_0^{\min(t,1)} r\, m(t-r)\, dr$$
 
-which is $2 - e/2 \approx 0.641$ m for uniform sticks and a 1 m target, and $\mu\,(2 - e^{-t/\mu})$ for exponential ones. On a tall stack it tends to the length-biased mean $E[X^2]/\mu$.
+which is $2 - e/2 \approx 0.641$ m at 1 m and tends to the length-biased mean $E[X^2]/E[X] = 2/3$ m on a tall stack.
 
 ### What it leaves out
 
 - Sticks are independent, have no width and sit perfectly on top of each other; nothing is measured with error.
-- "Passing" has a tolerance of $10^{-9}$ m, so that ten sticks of 0.1 m count as exactly one metre in floating point.
-- The triangular distribution is symmetric only. Fixed and two-length sticks live on a centimetre grid.
 - The funnel is a statement about each run count separately (about 95% there), not about the whole path at once.
 - The three lanes share their random numbers and are therefore not independent of each other. Each one on its own is exact.
 - After the first dozen runs only the latest stack of each batch is drawn; every run is still counted.
@@ -107,30 +115,28 @@ All figures are from `npm run measure`; one million runs per case and seed 1958 
    Ten times more runs between the last two rows bought nothing: the average moved slightly away from e, still inside its standard error.
 
 2. **Ten runs are a lottery.** Over 20,000 different seeds a 10-run lane landed within 0.1 of e 27.2% of the time, and the furthest one was off by 1.38. The spread of those 10-run averages was 0.2770 (theory: 0.875/√10 = 0.2767), and 95.7% lay within two standard errors. A 1,000-run lane was within 0.1 of e in all but a handful of the 20,000 seeds (furthest: 0.118) and within 0.01 in 28.4%.
-3. **"Two" fails in two places.** Uniform stacks ended at 1.3591 m on average, not at 1 m (Wald: e/2 = 1.3591), and the stick lying across the line averaged 0.6407 m (theory: 2 − e/2 = 0.6409) against 0.5 m for a stick picked blindly.
-4. **How the sticks are cut matters, and spread alone does not order the answers.** With a mean of 0.5 m and a 1 m target: triangular 2.5866 (exact 2.5870), uniform 2.7179 (2.7183), a coin flip between 0.1 m and 0.9 m 2.9981 (2.9990), exponential 2.9996 (3). Sticks of exactly 0.5 m need 3 every time, because two of them only reach the line; 0.49 m still gives 3 and 0.51 m gives 2.
-5. **The straight line takes over almost at once.** The exact count for uniform sticks is above 2t + 2/3 by 0.052 at 1 m, by 0.0041 at 2 m, below it by 0.0001 at 3 m and within 2 × 10⁻¹⁰ of it at 10 m. Simulated at 2 m: 4.6721 ± 0.0012 against e² − e = 4.6708.
+3. **The series shows up line by line.** In a million runs, 49.93% needed more than two sticks (1/2! = 50%), 16.58% more than three (1/3! = 16.67%), 4.12% more than four (4.17%) and 0.83% more than five (0.83%). That batch averaged 2.7162 ± 0.0009, a little over two standard errors below e, which roughly one batch in fifty does.
+4. **"Two" fails in two places.** In the same batch the stacks ended at 1.3588 m on average, not at 1 m (Wald: e/2 = 1.3591), and the stick lying across the line averaged 0.6405 m (theory: 2 − e/2 = 0.6409) against 0.5 m for a stick picked blindly.
+5. **The straight line takes over almost at once.** The exact count is above 2t + 2/3 by 0.052 at 1 m, by 0.0041 at 2 m, below it by 0.0001 at 3 m and within 2 × 10⁻¹⁰ of it at 10 m. Simulated at 2 m: 4.6721 ± 0.0012 against e² − e = 4.6708.
 6. **As a way to compute e it is hopeless.** The worker's 200 million runs give 2.71834: four correct digits. The error follows 0.875/√runs, so ten digits would need about 3 × 10¹⁸ runs.
 
 ![The finished default run in the light theme: 2.90 after 10 runs, 2.741 after 1,000 and 2.7191 after 100,000](docs/media/run-light.png)
 
-![Three ways to cut the sticks: uniform, exponential and fixed half-metre sticks after 1,000 runs each](docs/media/cuts-dark.png)
-
-![The proof panel: sampled points in the unit square and the unit cube, and the table of 1/n!](docs/media/proof-dark.png)
+![The proof panel: the three steps, sampled points in the unit square and the unit cube, and the series term by term](docs/media/proof-dark.png)
 
 ![The expected count against the target for the first three metres](docs/media/explorer-light.png)
 
 ## Controls
 
-| Control                          | What it does                                                                            |
-| -------------------------------- | --------------------------------------------------------------------------------------- |
-| Play / Pause, One stick, One run | run by itself, or stack a single stick, or finish a single run                          |
-| 1,000 more runs, Skip to the end | jump ahead by a thousand runs, or straight to the end of every lane                     |
-| − / +                            | playback speed, from a quarter to four times the normal pace                            |
-| Restart, Seed, New seed          | start again from zero runs; the same seed always gives the same runs                    |
-| Lane menus and the settings rail | runs, length distribution and its parameters for each lane; the target from 0.1 to 10 m |
-| Try                              | eight prepared setups                                                                   |
-| Copy link                        | the whole setup is in the query string                                                  |
+| Control                          | What it does                                                         |
+| -------------------------------- | -------------------------------------------------------------------- |
+| Play / Pause, One stick, One run | run by itself, or stack a single stick, or finish a single run       |
+| 1,000 more runs, Skip to the end | jump ahead by a thousand runs, or straight to the end of every lane  |
+| − / +                            | playback speed, from a quarter to four times the normal pace         |
+| Restart, Seed, New seed          | start again from zero runs; the same seed always gives the same runs |
+| Settings rail                    | the number of runs for each lane; the target from 0.1 to 10 m        |
+| Try                              | four prepared setups                                                 |
+| Copy link                        | the whole setup is in the query string                               |
 
 | Key     | Action                               |
 | ------- | ------------------------------------ |
@@ -163,7 +169,7 @@ The model is in `src/sim` and has no access to the page (an ESLint rule keeps it
 
 ## Roadmap
 
-- An asymmetric triangular distribution and a free-form histogram of lengths.
+- Other length distributions as an optional extension.
 - The distribution of the overshoot, not only its mean.
 - The same question for products instead of sums.
 
