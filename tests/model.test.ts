@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  advanceTrack,
   countClassic,
+  createTrack,
   createRng,
   createTally,
   lengthFrom,
@@ -97,6 +99,74 @@ describe('seeded runs', () => {
     expect(both.runs).toBe(1500);
     expect(both.sumCount).toBe(a.sumCount + b.sumCount);
     expect(summarise(both, 1).meanTotal).toBeCloseTo((a.sumTotal + b.sumTotal) / 1500, 12);
+  });
+});
+
+describe('lanes with a run budget', () => {
+  const dist: Dist = { kind: 'uniform', max: 1 };
+  const lane = (budget: number, seed = 1958) => {
+    const track = createTrack();
+    advanceTrack(track, dist, 1, seed, budget);
+    return track;
+  };
+
+  it('does exactly as many runs as the budget', () => {
+    for (const budget of [10, 1000, 20000]) {
+      const track = lane(budget);
+      expect(track.tally.runs).toBe(budget);
+      expect(track.at[track.at.length - 1]).toBeLessThanOrEqual(budget);
+      // Asking again for the same number of runs adds nothing.
+      advanceTrack(track, dist, 1, 1958, budget);
+      expect(track.tally.runs).toBe(budget);
+    }
+  });
+
+  it('nests: a longer lane starts with the runs of a shorter one', () => {
+    const short = lane(10);
+    const middle = lane(1000);
+    const long = createTrack();
+    advanceTrack(long, dist, 1, 1958, 10);
+    expect(long.tally.sumCount).toBe(short.tally.sumCount);
+    expect(long.tally.sumTotal).toBe(short.tally.sumTotal);
+    expect(Array.from(long.tally.hist)).toEqual(Array.from(short.tally.hist));
+    advanceTrack(long, dist, 1, 1958, 1000);
+    expect(long.tally.sumCount).toBe(middle.tally.sumCount);
+    expect(long.tally.sumTotal).toBe(middle.tally.sumTotal);
+    advanceTrack(long, dist, 1, 1958, 20000);
+    // The running average recorded along the way passes through the shorter lanes' results.
+    expect(long.mean[long.at.indexOf(10)]).toBe(short.tally.sumCount / 10);
+    for (let run = 0; run < 10; run++) {
+      expect(sticksOfRun(dist, 1, 1958, run)).toEqual(sticksOfRun(dist, 1, 1958, run));
+    }
+  });
+
+  it('is the same in one go or in pieces, and different for another seed', () => {
+    const whole = lane(5000);
+    const pieces = createTrack();
+    for (const stop of [1, 7, 300, 4999, 5000]) advanceTrack(pieces, dist, 1, 1958, stop);
+    expect(pieces.tally.sumCount).toBe(whole.tally.sumCount);
+    expect(pieces.tally.sumCount2).toBe(whole.tally.sumCount2);
+    expect(pieces.mean).toEqual(whole.mean);
+    expect(lane(5000, 1959).tally.sumCount).not.toBe(whole.tally.sumCount);
+  });
+
+  it('matches the list of sticks run by run', () => {
+    const track = lane(50);
+    let sticks = 0;
+    for (let run = 0; run < 50; run++) sticks += sticksOfRun(dist, 1, 1958, run).length;
+    expect(track.tally.sumCount).toBe(sticks);
+  });
+
+  it('lands within two standard errors of e about as often as it should', () => {
+    // 400 seeds of a 1,000-run lane: the funnel is a 95% statement at any one run count.
+    const sd = Math.sqrt(3 * Math.E - Math.E * Math.E);
+    let inside = 0;
+    for (let seed = 0; seed < 400; seed++) {
+      const mean = lane(1000, seed).tally.sumCount / 1000;
+      if (Math.abs(mean - Math.E) < (2 * sd) / Math.sqrt(1000)) inside += 1;
+    }
+    expect(inside / 400).toBeGreaterThan(0.91);
+    expect(inside / 400).toBeLessThan(0.99);
   });
 });
 
