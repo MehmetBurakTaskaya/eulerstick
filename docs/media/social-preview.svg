@@ -1,24 +1,29 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
   <rect width="1280" height="640" fill="#0f1318" />
   <g font-family="'Schibsted Grotesk Variable', 'Helvetica Neue', Arial, sans-serif">
-    <text x="72" y="118" font-size="64" font-weight="800" letter-spacing="-2" fill="#e8ebef">How many random sticks</text>
-    <text x="72" y="190" font-size="64" font-weight="800" letter-spacing="-2" fill="#e8ebef">does it take to pass one metre?</text>
-    <text x="72" y="590" font-size="26" font-weight="600" fill="#98a2af">Eulerstick · mehmetburaktaskaya.github.io/eulerstick</text>
-    <text x="1208" y="590" font-size="26" font-weight="700" text-anchor="end" fill="#ff8b4d">not 2, but e = 2.71828…</text>
-    <text x="716" y="512" font-size="22" font-weight="700" text-anchor="middle" fill="#e8ebef">1 m</text>
+    <text x="72" y="124" font-size="60" font-weight="800" letter-spacing="-2" fill="#e8ebef">How many random</text>
+    <text x="72" y="190" font-size="60" font-weight="800" letter-spacing="-2" fill="#e8ebef">sticks does it take</text>
+    <text x="72" y="256" font-size="60" font-weight="800" letter-spacing="-2" fill="#e8ebef">to pass one metre?</text>
+    <text x="72" y="342" font-size="28" font-weight="600" fill="#98a2af">After 10 runs the average is 2.90,</text>
+    <text x="72" y="380" font-size="28" font-weight="600" fill="#98a2af">after 1,000 it is 2.741,</text>
+    <text x="72" y="418" font-size="28" font-weight="600" fill="#98a2af">after 100,000 it is 2.7191.</text>
+    <text x="72" y="486" font-size="34" font-weight="800" fill="#ff8b4d">Not 2, but e = 2.71828…</text>
+    <text x="72" y="584" font-size="22" font-weight="600" fill="#98a2af">Eulerstick · mehmetburaktaskaya.github.io/eulerstick</text>
+    <text x="815" y="598" font-size="22" font-weight="700" text-anchor="middle" fill="#72aee6">10 runs</text>
+    <text x="965" y="598" font-size="22" font-weight="700" text-anchor="middle" fill="#58c4ac">1,000</text>
+    <text x="1115" y="598" font-size="22" font-weight="700" text-anchor="middle" fill="#b39ae0">100,000</text>
+    <text x="1216" y="326" font-size="20" font-weight="700" text-anchor="end" fill="#e8ebef">1 m</text>
   </g>
   <g>
-    <rect x="72" y="262" width="252" height="48" rx="4" fill="#72aee6" />
-    <rect x="328" y="262" width="150" height="48" rx="4" fill="#72aee6" opacity="0.58" />
-    <rect x="482" y="262" width="420" height="48" rx="4" fill="#ff8b4d" />
-    <rect x="72" y="334" width="96" height="48" rx="4" fill="#58c4ac" />
-    <rect x="172" y="334" width="318" height="48" rx="4" fill="#58c4ac" opacity="0.58" />
-    <rect x="494" y="334" width="60" height="48" rx="4" fill="#58c4ac" />
-    <rect x="558" y="334" width="538" height="48" rx="4" fill="#ff8b4d" />
-    <rect x="72" y="406" width="318" height="48" rx="4" fill="#b39ae0" />
-    <rect x="394" y="406" width="318" height="48" rx="4" fill="#b39ae0" opacity="0.58" />
-    <rect x="716" y="406" width="318" height="48" rx="4" fill="#ff8b4d" />
-    <rect x="714" y="238" width="4" height="246" fill="#e8ebef" />
-    <rect x="72" y="484" width="1136" height="2" fill="#2c3541" />
+    <rect x="780" y="472" width="70" height="88" fill="#72aee6" />
+    <rect x="780" y="393" width="70" height="77" fill="#d9b85c" />
+    <rect x="780" y="312" width="70" height="79" fill="#ff8b4d" />
+    <rect x="930" y="368" width="70" height="192" fill="#72aee6" />
+    <rect x="930" y="216" width="70" height="150" fill="#ff8b4d" />
+    <rect x="1080" y="494" width="70" height="66" fill="#72aee6" />
+    <rect x="1080" y="395" width="70" height="97" fill="#d9b85c" />
+    <rect x="1080" y="279" width="70" height="114" fill="#ff8b4d" />
+    <path d="M748 340H1216" stroke="#e8ebef" stroke-width="3" stroke-dasharray="12 8" fill="none" />
+    <rect x="748" y="560" width="468" height="4" fill="#e8ebef" />
   </g>
 </svg>
