@@ -134,8 +134,12 @@ const settle = (page) =>
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
 
+const clockText = (page) => page.locator('#clock').textContent();
+const finished = async (page) => (await clockText(page)).includes('finished');
+
+/** Runs finished on the page's clock, which reads "Run 5 of 100,000" while run 5 is under way. */
 const runsDone = async (page) =>
-  Number((await page.locator('#clock b').first().textContent()).replace(/\D/g, ''));
+  Number((await page.locator('#clock b').first().textContent()).replace(/\D/g, '')) - 1;
 
 /**
  * Opens the page with motion allowed, where it starts playing by itself, and brings it back
@@ -148,7 +152,9 @@ async function openAtZero(context, query = '') {
   await page.keyboard.press('r');
   await page.keyboard.press(' ');
   await settle(page);
-  if ((await runsDone(page)) !== 0) throw new Error('Could not bring the page back to zero runs');
+  if ((await finished(page)) || (await runsDone(page)) !== 0) {
+    throw new Error('Could not bring the page back to zero runs');
+  }
   return page;
 }
 
@@ -180,39 +186,41 @@ try {
   browser = await launch();
   mkdirSync(media, { recursive: true });
 
-  // Hero: the default lanes laid stick by stick with the page's own single-stick step, so
-  // every frame is one stick further. Then three batches of a thousand runs. The viewport
-  // is narrow enough for the settings rail to fold away.
+  // Hero: the first ten runs stacked stick by stick with the page's own single-stick step,
+  // so every frame is one stick further; then the page plays on by itself and is
+  // photographed as it accelerates to the end. Narrow enough for the settings rail to fold
+  // away, wide enough for the three lanes to stand side by side.
   {
     const context = await browser.newContext({
-      viewport: { width: 760, height: 1500 },
+      viewport: { width: 900, height: 1500 },
       deviceScaleFactor: 1,
       colorScheme: 'light',
     });
     const page = await openAtZero(context);
     const dir = frameDir('hero');
-    const { shoot, count } = shooter(page, dir, await clipOf(page.locator('#lanes')));
+    const { shoot, count } = shooter(page, dir, await clipOf(page.locator('#race-area')));
     await shoot(4);
-    while ((await runsDone(page)) < 24) {
+    while ((await runsDone(page)) < 10) {
       const before = await runsDone(page);
       await page.keyboard.press('.');
       await settle(page);
-      // A finished run is held for a few frames, as it is when the page plays by itself.
-      await shoot((await runsDone(page)) > before ? 4 : 1);
+      // A finished stack is held for a few frames, as it is when the page plays by itself.
+      await shoot((await runsDone(page)) > before ? 3 : 1);
     }
-    for (let i = 0; i < 3; i++) {
-      await page.keyboard.press('k');
-      await settle(page);
-      await shoot(12);
+    await page.keyboard.press(' ');
+    for (let i = 0; i < 400 && !(await finished(page)); i++) {
+      await page.waitForTimeout(60);
+      await shoot();
     }
-    await shoot(12);
-    const size = toGif(dir, resolve(media, 'hero.gif'), { fps: 8, width: 720, colours: 48 });
+    await settle(page);
+    await shoot(20);
+    const size = toGif(dir, resolve(media, 'hero.gif'), { fps: 8, width: 800, colours: 48 });
     console.log(`hero.gif: ${count()} frames, ${size}`);
     await context.close();
   }
 
-  // The running averages finding their way into the funnel: run by run at first, then in
-  // batches of a thousand.
+  // The lane-by-lane charts: run by run at first, then in batches of a thousand, then to
+  // the end.
   {
     const context = await browser.newContext({
       viewport: { width: 1100, height: 1000 },
@@ -236,24 +244,32 @@ try {
       await settle(page);
       await shoot(2);
     }
+    await page.keyboard.press('s');
+    for (let i = 0; i < 100 && !(await finished(page)); i++) await page.waitForTimeout(50);
+    await settle(page);
     await shoot(16);
     const size = toGif(dir, resolve(media, 'settle.gif'), { fps: 10, width: 900, colours: 64 });
     console.log(`settle.gif: ${count()} frames, ${size}`);
     await context.close();
   }
 
-  // Stills. With reduced motion the page opens on a finished batch of a thousand runs.
-  {
+  // Stills. With reduced motion the page computes straight to the end and shows the result.
+  const still = async (colorScheme, query, shots) => {
     const context = await browser.newContext({
       viewport: { width: 1360, height: 900 },
       deviceScaleFactor: 1,
-      colorScheme: 'light',
+      colorScheme,
       reducedMotion: 'reduce',
     });
     const page = await context.newPage();
-    await page.goto(origin);
+    await page.goto(origin + query);
     await page.evaluate(() => document.fonts.ready);
+    await page.locator('#clock').filter({ hasText: 'finished' }).waitFor({ timeout: 60000 });
     await page.waitForTimeout(300);
+    await shots(page);
+    await context.close();
+  };
+  await still('light', '', async (page) => {
     await page.locator('#stage').screenshot({ path: resolve(media, 'run-light.png') });
     await page.locator('#explorer').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page
@@ -263,27 +279,18 @@ try {
     await page.locator('#explorer-zoom').click();
     await page.waitForTimeout(300);
     await page.locator('#explorer').screenshot({ path: resolve(media, 'explorer-light.png') });
-    await context.close();
-    console.log('run-light.png, explorer-light.png');
-  }
-  {
-    const context = await browser.newContext({
-      viewport: { width: 1360, height: 900 },
-      deviceScaleFactor: 1,
-      colorScheme: 'dark',
-      reducedMotion: 'reduce',
-    });
-    const page = await context.newPage();
-    await page.goto(origin);
-    await page.evaluate(() => document.fonts.ready);
+  });
+  await still('dark', '?a=u1&b=e0.5&c=f0.5&n=1000-1000-1000', async (page) => {
+    await page.locator('#race-area').screenshot({ path: resolve(media, 'cuts-dark.png') });
+  });
+  await still('dark', '', async (page) => {
     await page.locator('#proof').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.locator('#proof-more').click();
     await page.locator('#proof-more').click();
     await page.waitForTimeout(300);
     await page.locator('#proof').screenshot({ path: resolve(media, 'proof-dark.png') });
-    await context.close();
-    console.log('proof-dark.png');
-  }
+  });
+  console.log('run-light.png, explorer-light.png, cuts-dark.png, proof-dark.png');
 
   // Social preview: the SVG is drawn inside the app's own page so that it gets the same fonts.
   {
