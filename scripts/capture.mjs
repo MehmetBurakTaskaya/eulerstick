@@ -280,9 +280,6 @@ try {
     await page.waitForTimeout(300);
     await page.locator('#explorer').screenshot({ path: resolve(media, 'explorer-light.png') });
   });
-  await still('dark', '?a=u1&b=e0.5&c=f0.5&n=1000-1000-1000', async (page) => {
-    await page.locator('#race-area').screenshot({ path: resolve(media, 'cuts-dark.png') });
-  });
   await still('dark', '', async (page) => {
     await page.locator('#proof').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await page.locator('#proof-more').click();
@@ -290,7 +287,7 @@ try {
     await page.waitForTimeout(300);
     await page.locator('#proof').screenshot({ path: resolve(media, 'proof-dark.png') });
   });
-  console.log('run-light.png, explorer-light.png, cuts-dark.png, proof-dark.png');
+  console.log('run-light.png, explorer-light.png, proof-dark.png');
 
   // Social preview: the SVG is drawn inside the app's own page so that it gets the same fonts.
   {
