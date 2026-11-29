@@ -43,8 +43,8 @@ export function createRng(seed: number, stream = 0): Rng {
     return t >>> 0;
   };
   return {
-    // 32 bits would put every length on a grid of 2^-32 and return exactly 0 now and then,
-    // which the exponential sampler cannot take a logarithm of.
+    // Two outputs per number: 32 bits alone would put every stick length on a grid of 2^-32,
+    // coarse enough to show in the far digits of a hundred million runs.
     next: () => (next32() * 2097152 + (next32() >>> 11)) / 9007199254740992,
   };
 }

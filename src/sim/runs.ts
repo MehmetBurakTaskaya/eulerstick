@@ -1,36 +1,28 @@
-import { lengthFrom, type Dist } from './lengths';
 import { createRng, seedState, type Rng } from './rng';
 
-/**
- * A run ends with the first stick that takes the total strictly past the target. A total that
- * lands exactly on the line has not passed it. The slack keeps that rule honest for fixed
- * lengths in floating point: ten sticks of 0.1 m add up to 0.9999999999999999, and three of
- * them to 0.30000000000000004.
- */
-export const TIE_SLACK = 1e-9;
-
-export function passes(total: number, target: number): boolean {
-  return total > target + TIE_SLACK;
-}
+/** Sticks are drawn evenly between 0 and this length, in metres. */
+export const LONGEST_STICK = 1;
+export const MEAN_STICK = 0.5;
 
 export interface RunResult {
-  /** Sticks laid, including the one that crossed. */
+  /** Sticks stacked, including the one that crossed. */
   count: number;
-  /** Total length when the run stopped. */
+  /** Height of the stack when the run stopped. */
   total: number;
   /** Length of the stick that crossed the line. */
   last: number;
 }
 
-export function simulateRun(dist: Dist, target: number, rng: Rng, out?: RunResult): RunResult {
+/** One run: sticks until the stack is taller than the target. */
+export function simulateRun(target: number, rng: Rng, out?: RunResult): RunResult {
   let total = 0;
   let count = 0;
   let last: number;
   do {
-    last = lengthFrom(dist, rng.next());
+    last = rng.next();
     total += last;
     count += 1;
-  } while (!passes(total, target));
+  } while (total <= target);
   const result = out ?? { count: 0, total: 0, last: 0 };
   result.count = count;
   result.total = total;
@@ -43,21 +35,21 @@ export function rngOfRun(seed: number, run: number): Rng {
   return createRng(seed, run + 1);
 }
 
-/** The sticks of one run, in the order they are laid. */
-export function sticksOfRun(dist: Dist, target: number, seed: number, run: number): number[] {
+/** The sticks of one run, in the order they are stacked. */
+export function sticksOfRun(target: number, seed: number, run: number): number[] {
   const rng = rngOfRun(seed, run);
   const sticks: number[] = [];
   let total = 0;
   do {
-    const length = lengthFrom(dist, rng.next());
+    const length = rng.next();
     sticks.push(length);
     total += length;
-  } while (!passes(total, target));
+  } while (total <= target);
   return sticks;
 }
 
 /** Counts above this share the last histogram bin. */
-export const HIST_MAX = 1023;
+export const HIST_MAX = 255;
 
 export interface Tally {
   runs: number;
@@ -100,21 +92,20 @@ export function mergeTally(into: Tally, from: Tally): void {
 
 /** Many runs from one generator, for work that does not need to address runs one by one. */
 export function simulateMany(
-  dist: Dist,
   target: number,
   rng: Rng,
   runs: number,
   tally: Tally = createTally(),
 ): Tally {
   const scratch: RunResult = { count: 0, total: 0, last: 0 };
-  for (let i = 0; i < runs; i++) addRun(tally, simulateRun(dist, target, rng, scratch));
+  for (let i = 0; i < runs; i++) addRun(tally, simulateRun(target, rng, scratch));
   return tally;
 }
 
 /**
- * The classic case, uniform sticks up to 1 m and a 1 m target, with the generator written
- * into the loop. It draws exactly the numbers simulateMany would from the same stream (a test
- * holds it to that) and is several times faster, which matters at a hundred million runs.
+ * A 1 m target with the generator written into the loop. It draws exactly the numbers
+ * simulateMany would from the same stream (a test holds it to that) and is several times
+ * faster, which matters at a hundred million runs.
  */
 export function countClassic(
   seed: number,
@@ -143,7 +134,7 @@ export function countClassic(
       c = (c + t) | 0;
       total += (high * 2097152 + (t >>> 11)) / 9007199254740992;
       count += 1;
-    } while (!(total > 1 + TIE_SLACK));
+    } while (total <= 1);
     sumCount += count;
     sumCount2 += count * count;
   }
