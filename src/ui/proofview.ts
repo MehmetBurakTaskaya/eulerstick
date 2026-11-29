@@ -2,15 +2,14 @@ import { createRng } from '../sim';
 import { fixed, int } from './format';
 import { fitCanvas, withAlpha, type Palette } from './theme';
 
-/** Sticks per sample: enough for the table to go to n = 6. */
-const DIMS = 6;
+/** Sticks per sample: enough for the table to go to n = 8, where the sum reads 2.71828. */
+const DIMS = 8;
 const DRAWN = 1800;
 const SIZE_MAX = 360;
 /** Streams far away from the ones the lanes use for their runs. */
 const STREAM = 3_000_000_000;
 
-const EXACT = ['1', '1', '1/2', '1/6', '1/24', '1/120', '1/720'];
-const FACTORIALS = [1, 1, 2, 6, 24, 120, 720];
+const FACTORIALS = [1, 1, 2, 6, 24, 120, 720, 5040, 40320];
 
 /**
  * The geometric argument for uniform sticks: n of them fit under a metre when a random point
@@ -24,8 +23,13 @@ export class ProofView {
   private yaw = -0.62;
   private pitch = 0.42;
   private dragging = false;
-  private readonly rows: HTMLElement[] = [];
-  private readonly sumCell: HTMLElement;
+  private readonly pointCells: HTMLElement[] = [];
+  private readonly runCells: HTMLElement[] = [];
+  private readonly pointSum: HTMLElement;
+  private readonly runSum: HTMLElement;
+  /** Share of the lanes' runs that needed more than n sticks, or null off the 1 m target. */
+  private runShares: number[] | null = null;
+  private runCount = 0;
   dirty = true;
 
   constructor(
@@ -38,24 +42,25 @@ export class ProofView {
     private readonly status: HTMLElement,
   ) {
     const body = table.tBodies[0];
+    let partial = 0;
     for (let n = 0; n <= DIMS; n++) {
       const row = body.insertRow();
+      partial += 1 / FACTORIALS[n];
       row.insertCell().textContent = String(n);
-      row.insertCell().textContent = EXACT[n];
-      row.insertCell().textContent = fixed(1 / FACTORIALS[n], 5);
-      this.rows.push(row.insertCell());
+      row.insertCell().textContent = n < 2 ? '1' : `1/${n}! = ${fixed(1 / FACTORIALS[n], 5)}`;
+      row.insertCell().textContent = fixed(partial, 5);
+      this.pointCells.push(row.insertCell());
+      this.runCells.push(row.insertCell());
     }
     const foot = table.tFoot!.insertRow();
     const head = document.createElement('th');
     head.scope = 'row';
     head.colSpan = 2;
-    head.textContent = 'Sum';
+    head.textContent = 'Sum, and so the average count';
     foot.append(head);
-    foot.insertCell().textContent = fixed(
-      FACTORIALS.reduce((a, f) => a + 1 / f, 0),
-      5,
-    );
-    this.sumCell = foot.insertCell();
+    foot.insertCell().textContent = 'e = 2.71828…';
+    this.pointSum = foot.insertCell();
+    this.runSum = foot.insertCell();
 
     let lastX = 0;
     let lastY = 0;
@@ -84,6 +89,21 @@ export class ProofView {
     this.points = new Float32Array(0);
     this.fits.fill(0);
     this.add(initial);
+  }
+
+  /** The histogram of the longest lane, for the last column; null when its target is not 1 m. */
+  setRuns(hist: Float64Array | null, runs: number): void {
+    this.runCount = runs;
+    if (!hist || runs === 0) this.runShares = null;
+    else {
+      this.runShares = [];
+      let atMost = 0;
+      for (let n = 0; n <= DIMS; n++) {
+        atMost += hist[n];
+        this.runShares.push(1 - atMost / runs);
+      }
+    }
+    this.updateText();
   }
 
   add(howMany: number): void {
@@ -126,13 +146,20 @@ export class ProofView {
         ? `Three sticks: <b>${int(this.fits[3])}</b> of ${int(n)} points lie in the corner, a share of <b>${fixed(share(3), 3)}</b>. The pyramid is exactly 1/6 of the cube. Drag to turn it.`
         : 'Three sticks: one point per triple of lengths.';
     let sum = 0;
+    let runSum = 0;
     for (let k = 0; k <= DIMS; k++) {
-      this.rows[k].textContent = n > 0 ? fixed(share(k), 5) : '–';
+      this.pointCells[k].textContent = n > 0 ? fixed(share(k), 5) : '–';
+      this.runCells[k].textContent = this.runShares ? fixed(this.runShares[k], 5) : '–';
       sum += share(k);
+      runSum += this.runShares?.[k] ?? 0;
     }
-    this.sumCell.textContent = n > 0 ? fixed(sum, 5) : '–';
+    this.pointSum.textContent = n > 0 ? fixed(sum, 5) : '–';
+    this.runSum.textContent = this.runShares ? fixed(runSum, 5) : '–';
     this.note.textContent =
-      'A run is still going after n sticks exactly when they fit, so the expected number of sticks is the sum of this column. The terms after n = 6 add another 0.00023, and the total is e = 2.71828….';
+      (this.runShares
+        ? `The last column is the longest lane above, ${int(this.runCount)} runs so far. `
+        : 'The last column needs the lanes above to run at a 1 m target. ') +
+      'Both measured columns stop at n = 8, like the table; the terms beyond that add less than 0.000003.';
   }
 
   draw(palette: Palette): void {
