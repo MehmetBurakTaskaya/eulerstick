@@ -1,22 +1,18 @@
 import './styles.css';
 import {
-  LONGEST_STICK,
   MEAN_STICK,
   advanceTrack,
   createTrack,
   record,
   sticksOfRun,
   summarise,
-  theoryOf,
+  THEORY,
   type RunResult,
   type Summary,
-  type Theory,
   type Track,
 } from './sim';
-import { buildControls } from './ui/controls';
 import { CLASSIC_SD, DigitsView } from './ui/digitsview';
-import { ExplorerView } from './ui/explorerview';
-import { fixed, int, list, metres, nameCount, plural } from './ui/format';
+import { fixed, int, list, nameCount, plural } from './ui/format';
 import { LANE_HISTORY, LaneView, type LaneFrame } from './ui/laneview';
 import { ProofView } from './ui/proofview';
 import { RaceView } from './ui/raceview';
@@ -45,8 +41,6 @@ let state: AppState = decodeState(window.location.search);
 let palette = readPalette();
 
 let tracks: Track[] = [];
-/** Exact values for the current target, the same for every lane. */
-let theory: Theory = theoryOf(state.target);
 /** Runs finished on the shared clock. A lane takes part until its own budget is used up. */
 let runsDone = 0;
 /** The run being stacked: a stick list per lane still running, null for lanes that are done. */
@@ -72,7 +66,13 @@ const seedInput = $<HTMLInputElement>('seed');
 const rateOutput = $('rate');
 const clockLine = $('clock');
 
-const laneViews = [0, 1, 2].map((i) => new LaneView(i));
+const laneViews = [0, 1, 2].map(
+  (i) =>
+    new LaneView(i, (budget) => {
+      state.budgets[i] = budget;
+      changed(true);
+    }),
+);
 $('lanes').append(...laneViews.map((view) => view.root));
 
 const raceView = new RaceView($<HTMLCanvasElement>('race-canvas'));
@@ -87,10 +87,6 @@ const proofView = new ProofView(
   $('proof-note'),
   $('proof-status'),
 );
-const explorerView = new ExplorerView(
-  $<HTMLCanvasElement>('explorer-canvas'),
-  $('explorer-readout'),
-);
 const digitsView = new DigitsView($<HTMLCanvasElement>('digits-canvas'), {
   estimate: $('digits-estimate'),
   runs: $('digits-runs'),
@@ -98,12 +94,6 @@ const digitsView = new DigitsView($<HTMLCanvasElement>('digits-canvas'), {
   error: $('digits-error'),
   right: $('digits-right'),
 });
-
-const syncControls = buildControls(
-  $<HTMLFormElement>('settings'),
-  () => state,
-  () => changed(true),
-);
 
 // The simulation
 
@@ -133,7 +123,7 @@ function layStick(): boolean {
   if (allDone()) return true;
   if (!pending) {
     pending = state.budgets.map((budget) =>
-      runsDone < budget ? sticksOfRun(state.target, state.seed, runsDone) : null,
+      runsDone < budget ? sticksOfRun(state.seed, runsDone) : null,
     );
     shown = 0;
   }
@@ -156,7 +146,7 @@ function runTo(upTo: number, budgetMs = Infinity): number {
   while (runsDone < goal) {
     const next = Math.min(goal, runsDone + 512);
     for (let i = 0; i < 3; i++) {
-      advanceTrack(tracks[i], state.target, state.seed, Math.min(next, state.budgets[i]));
+      advanceTrack(tracks[i], state.seed, Math.min(next, state.budgets[i]));
     }
     runsDone = next;
     if (performance.now() - started > budgetMs) break;
@@ -169,7 +159,6 @@ function runTo(upTo: number, budgetMs = Infinity): number {
 
 function reset(): void {
   tracks = state.budgets.map(() => createTrack());
-  theory = theoryOf(state.target);
   recent = state.budgets.map(() => ({ upTo: -1, stacks: [] }));
   runsDone = 0;
   pending = null;
@@ -186,11 +175,6 @@ function reset(): void {
   panelsDirty = true;
 }
 
-/** Top of the lanes' scale: the target plus room for the longest stick, within reason. */
-function scaleMax(): number {
-  return state.target + Math.min(state.target, Math.max(0.25 * state.target, LONGEST_STICK));
-}
-
 /** The latest finished stacks of a lane, laid out again from their run numbers. */
 function recentStacks(lane: number): number[][] {
   const upTo = Math.min(runsDone, state.budgets[lane]);
@@ -199,14 +183,14 @@ function recentStacks(lane: number): number[][] {
     cache.upTo = upTo;
     cache.stacks = [];
     for (let run = upTo - 1; run >= 0 && cache.stacks.length <= LANE_HISTORY; run--) {
-      cache.stacks.push(sticksOfRun(state.target, state.seed, run));
+      cache.stacks.push(sticksOfRun(state.seed, run));
     }
   }
   return cache.stacks;
 }
 
 function summaries(): Summary[] {
-  return tracks.map((track) => summarise(track.tally, state.target));
+  return tracks.map((track) => summarise(track.tally));
 }
 
 /** Decimals worth showing for an average over this many runs: one more per factor of 100. */
@@ -238,9 +222,9 @@ function updateVerdict(): void {
     });
   const text = parts.length > 0 ? list(parts) : 'no finished runs yet';
   $('verdict-line').textContent =
-    `${text.charAt(0).toUpperCase()}${text.slice(1)}; the exact value is ${nameCount(theory.meanCount)}.`;
+    `${text.charAt(0).toUpperCase()}${text.slice(1)}; the exact value is ${nameCount(THEORY.meanCount)}.`;
   const spreads = [...new Set(order.map((i) => state.budgets[i]))].map(
-    (budget) => `±${Number(Math.sqrt(theory.varCount / budget).toPrecision(2))} for ${int(budget)}`,
+    (budget) => `±${Number(Math.sqrt(THEORY.varCount / budget).toPrecision(2))} for ${int(budget)}`,
   );
   $('verdict-detail').textContent =
     `These are the same runs: a shorter lane is the beginning of a longer one. How far an average typically lands from the exact value depends on the number of runs: ${list(spreads)}. A lane with few runs can land close by luck or well off; New seed deals again and shows both.`;
@@ -253,7 +237,7 @@ function updateText(): void {
     (done
       ? `<b>All lanes finished</b> at run ${int(runsDone)}`
       : `Run <b>${int(Math.min(runsDone + 1, lastRun()))}</b> of ${int(lastRun())}`) +
-    ` · target ${metres(state.target)} · seed ${state.seed}`;
+    ` · seed ${state.seed}`;
   playButton.textContent = done ? 'Replay' : playing ? 'Pause' : 'Play';
   rateOutput.textContent = `${PACES[state.rate]}× speed`;
   $<HTMLButtonElement>('slower').disabled = state.rate === 0;
@@ -274,8 +258,6 @@ function frameOf(lane: number): LaneFrame {
   const top = live ?? stacks[0] ?? null;
   const tally = tracks[lane].tally;
   return {
-    target: state.target,
-    yMax: scaleMax(),
     top,
     shown: top ? (live ? Math.min(shown, top.length) : top.length) : 0,
     history: live ? stacks : stacks.slice(1),
@@ -283,7 +265,6 @@ function frameOf(lane: number): LaneFrame {
     budget: state.budgets[lane],
     meanCount: tally.runs > 0 ? tally.sumCount / tally.runs : NaN,
     decimals: decimalsFor(tally.runs),
-    theory,
   };
 }
 
@@ -292,42 +273,33 @@ function updatePanels(): void {
   const sums = summaries();
   const labels = state.budgets.map((budget) => plural(budget, 'run'));
   raceView.draw(
-    tracks.map((track, i) => ({ track, budget: state.budgets[i], theory })),
+    tracks.map((track, i) => ({ track, budget: state.budgets[i] })),
     palette,
   );
-  whyView.update(
-    sums.map((summary, i) => ({ label: labels[i], target: state.target, summary, theory })),
-  );
+  whyView.update(sums.map((summary, i) => ({ label: labels[i], summary })));
   settleView.update(
-    sums.map((summary, i) => ({ label: labels[i], track: tracks[i], summary, theory })),
+    sums.map((summary, i) => ({ label: labels[i], track: tracks[i], summary })),
     palette,
   );
   $('why-summary').textContent = whySummary(sums);
   const longest = state.budgets.indexOf(lastRun());
-  proofView.setRuns(
-    state.target === 1 ? tracks[longest].tally.hist : null,
-    tracks[longest].tally.runs,
-  );
+  proofView.setRuns(tracks[longest].tally.hist, tracks[longest].tally.runs);
 }
 
 function whySummary(sums: Summary[]): string {
   if (runsDone === 0) return '';
   const names = laneNames();
-  const ratio = theory.meanCrossing / MEAN_STICK;
+  const ratio = THEORY.meanCrossing / MEAN_STICK;
   return (
     `The stacks ended ${list(sums.map((s, i) => `${fixed(s.meanOvershoot, 2)} m above the target in ${names[i]}`))}. ` +
-    `In theory the overshoot is ${fixed(theory.meanOvershoot, 3)} m and the crossing stick is ${fixed((ratio - 1) * 100, 0)}% longer than an average stick.`
+    `In theory the overshoot is ${fixed(THEORY.meanOvershoot, 3)} m and the crossing stick is ${fixed((ratio - 1) * 100, 0)}% longer than an average stick.`
   );
 }
 
 function changed(model: boolean): void {
-  if (model) {
-    reset();
-    scheduleExplorer();
-  }
+  if (model) reset();
   lanesDirty = true;
   textDirty = true;
-  syncControls();
   scheduleUrl();
 }
 
@@ -346,46 +318,6 @@ function scheduleUrl(): void {
 const spawn = () =>
   new Worker(new URL('./worker/bulk.worker.ts', import.meta.url), { type: 'module' });
 const post = (worker: Worker, request: BulkRequest) => worker.postMessage(request);
-
-const EXPLORE_RUNS = 20000;
-const EXPLORE_TARGETS = [
-  ...Array.from({ length: 12 }, (_, i) => (i + 1) / 4),
-  ...Array.from({ length: 14 }, (_, i) => 3.5 + i / 2),
-];
-let exploreWorker: Worker | null = null;
-let exploreId = 0;
-let exploreSeen = false;
-let exploreTimer = 0;
-const exploreStatus = $('explorer-status');
-
-function startExplorer(): void {
-  exploreId += 1;
-  explorerView.restart(state.target);
-  exploreStatus.textContent = 'Simulating…';
-  exploreWorker ??= spawn();
-  exploreWorker.onmessage = (event: MessageEvent<BulkReply>) => {
-    const reply = event.data;
-    if (reply.type !== 'explore' || reply.id !== exploreId) return;
-    explorerView.addPoint({ target: reply.target, mean: reply.mean, se: reply.se });
-    if (reply.done) {
-      exploreStatus.textContent = `${int(EXPLORE_TARGETS.length)} simulated points, seed ${state.seed}.`;
-    }
-  };
-  post(exploreWorker, {
-    type: 'explore',
-    id: exploreId,
-    seed: state.seed,
-    targets: EXPLORE_TARGETS,
-    runs: EXPLORE_RUNS,
-  });
-}
-
-/** Sliders fire many times a second; the points are simulated once they come to rest. */
-function scheduleExplorer(): void {
-  if (!exploreSeen) return;
-  window.clearTimeout(exploreTimer);
-  exploreTimer = window.setTimeout(startExplorer, 250);
-}
 
 const DIGIT_BUDGET = 200_000_000;
 let digitsWorker: Worker | null = null;
@@ -408,7 +340,7 @@ function digitsGo(): void {
   digitsWorker ??= spawn();
   digitsWorker.onmessage = (event: MessageEvent<BulkReply>) => {
     const reply = event.data;
-    if (reply.type !== 'digits' || reply.id !== digitsId) return;
+    if (reply.id !== digitsId) return;
     digitsView.add(reply.runs, reply.sumCount, reply.sumCount2);
     digitsNext = reply.next;
     if (reply.done) {
@@ -433,7 +365,7 @@ function digitsHalt(): void {
   digitsRunning = false;
   // Replies still in flight carry the old id and are dropped.
   digitsId += 1;
-  if (digitsWorker) post(digitsWorker, { type: 'cancel', job: 'digits' });
+  if (digitsWorker) post(digitsWorker, { type: 'cancel' });
   syncDigits();
 }
 
@@ -494,10 +426,6 @@ const watch = (id: string, onFirstSight: () => void) => {
   );
   observer.observe($(id));
 };
-watch('explorer', () => {
-  exploreSeen = true;
-  startExplorer();
-});
 watch('digits', () => {
   digitsSeen = true;
   digitsRestart();
@@ -610,14 +538,6 @@ copyButton.addEventListener('click', async () => {
 $('proof-more').addEventListener('click', () => proofView.add(500));
 $('proof-clear').addEventListener('click', () => proofView.reset(state.seed, 0));
 
-const zoomButton = $<HTMLButtonElement>('explorer-zoom');
-zoomButton.addEventListener('click', () => {
-  const zoomed = zoomButton.getAttribute('aria-pressed') !== 'true';
-  zoomButton.setAttribute('aria-pressed', String(zoomed));
-  zoomButton.textContent = zoomed ? 'Show all 10 m' : 'Zoom to the first 3 m';
-  explorerView.setZoom(zoomed);
-});
-
 const shortcuts = $<HTMLDialogElement>('shortcuts');
 $('shortcuts-open').addEventListener('click', () => shortcuts.showModal());
 
@@ -628,7 +548,6 @@ const toggleTheme = initTheme(() => {
   lanesDirty = true;
   panelsDirty = true;
   proofView.dirty = true;
-  explorerView.dirty = true;
   digitsView.dirty = true;
 });
 $('theme-toggle').addEventListener('click', toggleTheme);
@@ -743,7 +662,6 @@ function frame(now: number): void {
   }
   if (proofOnScreen && !reducedMotion.matches) proofView.spin(dt);
   if (proofView.dirty) proofView.draw(palette);
-  if (explorerView.dirty) explorerView.draw(palette);
   if (digitsView.dirty) digitsView.draw(palette);
 
   requestAnimationFrame(frame);
@@ -756,26 +674,16 @@ window.addEventListener('resize', () => {
     lanesDirty = true;
     panelsDirty = true;
     proofView.dirty = true;
-    explorerView.dirty = true;
     digitsView.dirty = true;
   }, 80);
 });
 
-// The rail folds away on narrow screens and stays open beside the stage on wide ones.
-const settingsDetails = $<HTMLDetailsElement>('settings-details');
-const wide = window.matchMedia('(min-width: 62rem)');
-const placeSettings = () => (settingsDetails.open = wide.matches);
-wide.addEventListener('change', placeSettings);
-placeSettings();
-
-$('explorer-runs').textContent = int(EXPLORE_RUNS);
 proofView.reset(state.seed, 1000);
 changed(true);
 document.fonts.ready.then(() => {
   lanesDirty = true;
   panelsDirty = true;
   proofView.dirty = true;
-  explorerView.dirty = true;
   digitsView.dirty = true;
 });
 requestAnimationFrame((now) => {

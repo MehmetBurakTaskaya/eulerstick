@@ -92,8 +92,15 @@
           <span class="tries-label">Try</span>
           <button type="button" data-preset="default">10, 1,000 and 100,000 runs</button>
           <button type="button" data-preset="million">Up to a million runs</button>
-          <button type="button" data-preset="half">A half-metre target</button>
-          <button type="button" data-preset="long">A ten-metre target</button>
+          <button type="button" data-preset="short">10, 100 and 1,000 runs</button>
+        </div>
+
+        <div class="actions">
+          <button id="copy-link" type="button">Copy link to this setup</button>
+          <button id="reset" type="button">Reset</button>
+          <button id="shortcuts-open" type="button" aria-keyshortcuts="?">
+            Keyboard shortcuts
+          </button>
         </div>
 
         <div class="legend" aria-label="Legend">
@@ -135,20 +142,6 @@
           </p>
         </div>
       </section>
-
-      <aside class="settings" aria-label="Settings">
-        <details id="settings-details">
-          <summary>Settings</summary>
-          <form id="settings" onsubmit="return false;"></form>
-          <div class="settings-actions">
-            <button id="copy-link" type="button">Copy link to this setup</button>
-            <button id="reset" type="button">Reset settings</button>
-            <button id="shortcuts-open" type="button" aria-keyshortcuts="?">
-              Keyboard shortcuts
-            </button>
-          </div>
-        </details>
-      </aside>
 
       <section class="panel why" id="why" aria-labelledby="why-title">
         <div class="panel-head">
@@ -272,47 +265,14 @@
         </div>
       </section>
 
-      <section class="panel explorer" id="explorer" aria-labelledby="explorer-title">
-        <div class="panel-head">
-          <h2 id="explorer-title">Move the target</h2>
-          <p>
-            The expected count for every target from 0 to 10 m, computed from the formulas and not
-            from the runs. The dots are simulated, <span id="explorer-runs"></span> runs each. The
-            curve is e<sup><var>t</var></sup> as far as one metre, leaves it there with a visible
-            corner, and then settles onto the straight line 2<var>t</var> + 2/3 so quickly that by
-            three metres the two cannot be told apart.
-          </p>
-        </div>
-        <div class="panel-controls">
-          <button id="explorer-zoom" type="button" aria-pressed="false">
-            Zoom to the first 3 m
-          </button>
-          <p id="explorer-status" role="status"></p>
-        </div>
-        <div class="chart-wrap">
-          <canvas
-            id="explorer-canvas"
-            role="img"
-            aria-label="Expected number of sticks against target length for the three lanes"
-          ></canvas>
-        </div>
-        <p class="chart-readout" id="explorer-readout" aria-live="off"></p>
-        <p class="panel-summary">
-          Solid: the exact expected count. Dashed: the line 2<var>t</var> + 2/3. Dotted: e<sup
-            ><var>t</var></sup
-          >
-          carried on past one metre. Dots: simulation.
-        </p>
-      </section>
-
       <section class="panel digits" id="digits" aria-labelledby="digits-title">
         <div class="panel-head">
           <h2 id="digits-title">A very slow way to compute e</h2>
           <p>
             If the average count is e, then counting sticks is a way to compute e. Here a background
-            thread does nothing else: a 1 m target and millions of runs. The error of an average
-            shrinks like one over the square root of the number of runs, so every further correct
-            digit costs a hundred times the work of the one before.
+            thread does nothing else: millions of runs. The error of an average shrinks like one
+            over the square root of the number of runs, so every further correct digit costs a
+            hundred times the work of the one before.
           </p>
         </div>
         <div class="panel-controls">
@@ -373,30 +333,21 @@
             <p>
               Sticks <var>X</var><sub>1</sub>, <var>X</var><sub>2</sub>, … are drawn independently
               and evenly between 0 and 1 m. <var>S</var><sub>n</sub> is the total of the first
-              <var>n</var>, and the count for a target <var>t</var> is the first <var>n</var> at
-              which the stack is taller than the target:
+              <var>n</var>, and the count is the first <var>n</var> at which the stack is taller
+              than one metre:
             </p>
             <p class="equation">
-              <var>N</var> = min { <var>n</var> : <var>S</var><sub>n</sub> &gt; <var>t</var> }
+              <var>N</var> = min { <var>n</var> : <var>S</var><sub>n</sub> &gt; 1 }
             </p>
-            <h3>Why e</h3>
-            <p>
-              The first <var>n</var> sticks fit under a target <var>x</var> ≤ 1 with the volume of a
-              corner of the <var>n</var>-dimensional cube:
-            </p>
+            <h3>Why e, in symbols</h3>
+            <p>The panel above in three lines. The first <var>n</var> sticks fit with chance</p>
             <p class="equation">
-              P(<var>N</var> &gt; <var>n</var>) = P(<var>S</var><sub>n</sub> ≤ <var>x</var>) =
-              <var>x</var><sup>n</sup> / <var>n</var>!
+              P(<var>N</var> &gt; <var>n</var>) = P(<var>S</var><sub>n</sub> ≤ 1) = 1 /
+              <var>n</var>!
             </p>
-            <p>
-              The mean of a count is the sum of these tail probabilities, which is the series of the
-              exponential function:
-            </p>
-            <p class="equation">
-              E[<var>N</var>] = Σ<sub>n ≥ 0</sub> <var>x</var><sup>n</sup> / <var>n</var>! =
-              e<sup>x</sup>, &nbsp; and for <var>x</var> = 1: &nbsp; E[<var>N</var>] = e
-            </p>
-            <p>At one metre the count has the distribution</p>
+            <p>and the mean of a count is the sum of these chances:</p>
+            <p class="equation">E[<var>N</var>] = Σ<sub>n ≥ 0</sub> 1 / <var>n</var>! = e</p>
+            <p>The count itself has the distribution</p>
             <p class="equation">
               P(<var>N</var> = <var>n</var>) = (<var>n</var> − 1) / <var>n</var>!, &nbsp;
               Var(<var>N</var>) = 3e − e² ≈ 0.766
@@ -405,69 +356,12 @@
               so half of all runs take two sticks, a third take three, an eighth take four, and one
               run in thirty takes five.
             </p>
-            <h3>Longer targets</h3>
-            <p>
-              Conditioning on the first stick gives the renewal equation for the expected count
-              <var>m</var>(<var>t</var>), with <var>m</var> = 0 for negative arguments:
-            </p>
-            <p class="equation">
-              <var>m</var>(<var>t</var>) = 1 + ∫<sub>0</sub><sup>1</sup> <var>m</var>(<var>t</var> −
-              <var>u</var>) d<var>u</var>
-            </p>
-            <p>Solving it one metre at a time gives</p>
-            <p class="equation">
-              <var>m</var>(<var>t</var>) = Σ<sub>k = 0</sub><sup>⌊t⌋</sup> (−1)<sup>k</sup> (<var
-                >t</var
-              >
-              − <var>k</var>)<sup>k</sup> e<sup>t − k</sup> / <var>k</var>!
-            </p>
-            <p>
-              For example <var>m</var>(2) = e² − e ≈ 4.671. For a long target the count approaches a
-              straight line,
-            </p>
-            <p class="equation">
-              <var>m</var>(<var>t</var>) → <var>t</var>/<var>μ</var> + E[<var>X</var>²] /
-              (2<var>μ</var>²) = 2<var>t</var> + 2/3
-            </p>
-            <p>
-              where <var>μ</var> = 1/2 is the mean stick. The first term is the guess everybody
-              makes. The second is what the guess leaves out. Beyond a few metres the alternating
-              sum cancels badly, so the page integrates the distribution function of the stack’s
-              height piece by piece instead; the tests check that the two agree.
-            </p>
-          </div>
-          <div>
-            <h3>Where the stack ends</h3>
-            <p>Wald’s identity holds for any stopping rule that does not look into the future:</p>
-            <p class="equation">E[<var>S</var><sub>N</sub>] = E[<var>N</var>] · E[<var>X</var>]</p>
-            <p>
-              With a 1 m target the stacks end at e/2 ≈ 1.359 m on average, an overshoot of 0.359 m.
-              Read the other way round, the identity is the answer to “why not two”: the mean count
-              is the mean finished length divided by the mean stick, and the finished length is the
-              target plus the overshoot, never the target itself.
-            </p>
-            <h3>The stick that crosses</h3>
-            <p>
-              The mean length of the crossing stick follows from the expected count
-              <var>m</var>:
-            </p>
-            <p class="equation">
-              E[<var>X</var><sub>N</sub>] = <var>m</var>(<var>t</var>)/2 − ∫<sub>0</sub
-              ><sup>min(t, 1)</sup> <var>r</var> <var>m</var>(<var>t</var> − <var>r</var>) d<var
-                >r</var
-              >
-            </p>
-            <p>
-              For a 1 m target this is 2 − e/2 ≈ 0.641 m, against 0.5 m for a stick picked blindly.
-              On a tall stack it tends to the length-biased mean E[<var>X</var>²]/E[<var>X</var>] =
-              2/3 m.
-            </p>
             <h3>How close after how many runs</h3>
             <p>
               The average of <var>n</var> runs misses the exact value by about one standard error,
             </p>
             <p class="equation">
-              SE = <var>σ</var> / √<var>n</var>, &nbsp; <var>σ</var> = √(3e − e²) ≈ 0.875 at 1 m
+              SE = <var>σ</var> / √<var>n</var>, &nbsp; <var>σ</var> = √(3e − e²) ≈ 0.875
             </p>
             <p>
               which is 0.28 for 10 runs, 0.028 for 1,000 and 0.0028 for 100,000. The average of ten
@@ -475,6 +369,28 @@
               miss by half a stick; which of the two is a matter of the seed. A hundred times the
               runs buys one more digit.
             </p>
+          </div>
+          <div>
+            <h3>Where the stack ends</h3>
+            <p>Wald’s identity holds for any stopping rule that does not look into the future:</p>
+            <p class="equation">E[<var>S</var><sub>N</sub>] = E[<var>N</var>] · E[<var>X</var>]</p>
+            <p>
+              The stacks end at e/2 ≈ 1.359 m on average, an overshoot of 0.359 m. Read the other
+              way round, the identity is the answer to “why not two”: the mean count is the mean
+              finished height divided by the mean stick, and the finished height is the metre plus
+              the overshoot, never the metre itself.
+            </p>
+            <h3>The stick that crosses</h3>
+            <p>
+              On its way up a stack passes through each height <var>s</var> below the line with
+              density e<sup>s</sup>. From there the next stick crosses with chance <var>s</var>, and
+              a stick that does is on average 1 − <var>s</var>/2 long:
+            </p>
+            <p class="equation">
+              E[<var>X</var><sub>N</sub>] = ∫<sub>0</sub><sup>1</sup> e<sup>s</sup> <var>s</var> (1
+              − <var>s</var>/2) d<var>s</var> = 2 − e/2 ≈ 0.641 m
+            </p>
+            <p>against 0.5 m for a stick picked blindly.</p>
             <h3>Random numbers</h3>
             <p>
               Each run has a generator of its own, derived from the seed and the run number, and all
@@ -495,10 +411,6 @@
                 will leave it now and then, about one moment in twenty.
               </li>
               <li>
-                With a target below one metre the drawing cuts the tallest stacks off at the top of
-                the scale; their numbers are still counted in full.
-              </li>
-              <li>
                 Playback speeds up by itself: the first dozen runs are stacked stick by stick, the
                 rest are computed in batches, and only the latest stack of each batch is drawn.
               </li>
@@ -511,15 +423,7 @@
             <p>
               The question was problem A3 of the 18th William Lowell Putnam Competition (1958),
               which asked for a proof that the expected count is e. It is stated without proof at
-              ProofWiki, “Number of Random Fractional Reals whose Total Exceeds 1”. K. G. Russell,
-              “On the number of uniform random variables which must be added to exceed a given
-              level”, <cite>Journal of Applied Probability</cite> 20 (1983), 172–177, gives the
-              distribution of the count for any target. B. Ćurgus and R. I. Jewett, “An unexpected
-              limit of expected values”, <cite>Expositiones Mathematicae</cite> 25 (2007), 1–20,
-              treat the expected count through the delay equation <var>m</var>′(<var>t</var>) =
-              <var>m</var>(<var>t</var>) − <var>m</var>(<var>t</var> − 1); the closed form and the
-              limit 2<var>t</var> + 2/3 are quoted from there by J. Geneson, “Asymptotic bounds on
-              renewal process stopping times”, arXiv:1605.00277 (2016).
+              ProofWiki, “Number of Random Fractional Reals whose Total Exceeds 1”.
             </p>
           </div>
         </div>

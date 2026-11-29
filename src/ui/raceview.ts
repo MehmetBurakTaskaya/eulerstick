@@ -1,11 +1,10 @@
-import type { Theory, Track } from '../sim';
+import { THEORY, type Track } from '../sim';
 import { compact, int, nameCount } from './format';
 import { fitCanvas, niceStep, withAlpha, type Palette } from './theme';
 
 export interface RaceLane {
   track: Track;
   budget: number;
-  theory: Theory;
 }
 
 const HEIGHT = 250;
@@ -33,7 +32,7 @@ export class RaceView {
     const longest = Math.max(...lanes.map((lane) => lane.budget));
     const decades = Math.max(1, Math.ceil(Math.log10(longest) - 1e-9));
     const x = (n: number) => left + (Math.log10(n) / decades) * plotW;
-    const { meanCount: exact, varCount } = lanes[0].theory;
+    const { meanCount: exact, varCount } = THEORY;
     const sd = Math.sqrt(varCount);
     const reach = 2.5 * sd;
     const yMin = exact - reach;

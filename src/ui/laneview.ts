@@ -1,11 +1,9 @@
-import { matchingDigits, type Theory } from '../sim';
-import { fixed, int, metres, nameCount, plural } from './format';
+import { TARGET, THEORY, matchingDigits } from '../sim';
+import { fixed, int, nameCount, plural } from './format';
+import { BUDGETS } from './state';
 import { fitCanvas, withAlpha, type Palette } from './theme';
 
 export interface LaneFrame {
-  target: number;
-  /** Top of the scale in metres, shared by the three lanes. */
-  yMax: number;
   /** Sticks of the stack being shown, bottom first, or null before the first run. */
   top: number[] | null;
   /** How many of them have been laid. */
@@ -17,7 +15,6 @@ export interface LaneFrame {
   meanCount: number;
   /** Decimals worth showing for an average over this many runs. */
   decimals: number;
-  theory: Theory;
 }
 
 export const LANE_HISTORY = 8;
@@ -26,8 +23,8 @@ const GROUND = HEIGHT - 16;
 const HEAD = 14;
 const RULER_W = 40;
 const STACK_X = RULER_W + 12;
-const MINOR_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1];
-const LABEL_STEPS = [0.1, 0.2, 0.5, 1, 2, 5];
+/** Two sticks of at most a metre: no stack can be taller than this. */
+const SCALE_TOP = 2;
 
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -43,17 +40,27 @@ function el<K extends keyof HTMLElementTagNameMap>(
 /** One lane: a scale, the stack growing beside it, and the lane's two numbers. */
 export class LaneView {
   readonly root: HTMLElement;
-  private readonly title: HTMLElement;
+  private readonly title: HTMLSelectElement;
   private readonly runs: HTMLElement;
   private readonly average: HTMLElement;
   private readonly stack: HTMLElement;
   private readonly note: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
 
-  constructor(private readonly index: number) {
+  constructor(
+    private readonly index: number,
+    onBudget: (budget: number) => void,
+  ) {
     this.root = el('article', 'lane');
     this.root.style.setProperty('--lane-colour', `var(--lane-${index + 1})`);
-    this.title = el('h2', 'lane-title');
+    // The lane's title is also the control for its number of runs.
+    const heading = el('h2', 'lane-title');
+    this.title = el('select');
+    this.title.setAttribute('aria-label', `Number of runs in lane ${index + 1}`);
+    for (const budget of BUDGETS)
+      this.title.append(new Option(plural(budget, 'run'), String(budget)));
+    this.title.addEventListener('change', () => onBudget(Number(this.title.value)));
+    heading.append(this.title);
 
     const body = el('div', 'lane-body');
     this.canvas = el('canvas', 'lane-canvas');
@@ -72,22 +79,22 @@ export class LaneView {
     body.append(this.canvas, readouts);
 
     this.note = el('p', 'lane-note');
-    this.root.append(this.title, body, this.note);
+    this.root.append(heading, body, this.note);
   }
 
   /** The words around the drawing. They change far less often than the drawing itself. */
   updateText(frame: LaneFrame): void {
-    const { theory, target, budget, runs } = frame;
-    this.title.textContent = plural(budget, 'run');
+    const { budget, runs } = frame;
+    if (this.title.value !== String(budget)) this.title.value = String(budget);
     this.runs.innerHTML = `${int(runs)} <small>of ${int(budget)}</small>`;
     this.average.textContent = runs > 0 ? fixed(frame.meanCount, frame.decimals) : '–';
 
-    const exact = nameCount(theory.meanCount);
-    const spread = Math.sqrt(theory.varCount / budget);
+    const exact = nameCount(THEORY.meanCount);
+    const spread = Math.sqrt(THEORY.varCount / budget);
     const miss = `±${Number(spread.toPrecision(2))}`;
     if (runs >= budget) {
-      const off = frame.meanCount - theory.meanCount;
-      const digits = matchingDigits(frame.meanCount, theory.meanCount);
+      const off = frame.meanCount - THEORY.meanCount;
+      const digits = matchingDigits(frame.meanCount, THEORY.meanCount);
       const where =
         Math.abs(off) < 0.5 * Math.pow(10, -frame.decimals)
           ? `right on ${exact}`
@@ -117,10 +124,10 @@ export class LaneView {
       totals.length > 4 ? `… ${totals.slice(-3).join(', then ')}` : totals.join(', then ');
     this.stack.innerHTML =
       `${trail || '0'} m` +
-      `<small>${plural(laid.length, 'stick')}${done ? `, ${fixed(total - target, 2)} m over` : ''}</small>`;
+      `<small>${plural(laid.length, 'stick')}${done ? `, ${fixed(total - TARGET, 2)} m over` : ''}</small>`;
     this.canvas.setAttribute(
       'aria-label',
-      `Lane ${this.index + 1}: ${int(laid.length)} sticks stacked to ${fixed(total, 2)} metres against a ${metres(target)} target`,
+      `Lane ${this.index + 1}: ${int(laid.length)} sticks stacked to ${fixed(total, 2)} metres against the one-metre line`,
     );
   }
 
@@ -129,15 +136,13 @@ export class LaneView {
     if (width === 0) return;
     const ctx = fitCanvas(this.canvas, width, HEIGHT);
     ctx.clearRect(0, 0, width, HEIGHT);
-    const perMetre = (GROUND - HEAD) / frame.yMax;
+    const perMetre = (GROUND - HEAD) / SCALE_TOP;
     const y = (metresUp: number) => GROUND - metresUp * perMetre;
-    const targetY = Math.round(y(frame.target));
+    const targetY = Math.round(y(TARGET));
     const right = width - 8;
 
-    // The scale: a flat strip from the ground to the target, ticks on its inner edge.
-    const inCm = frame.target <= 2;
-    const minor = MINOR_STEPS.find((step) => step * perMetre >= 2.4) ?? 1;
-    const labelled = LABEL_STEPS.find((step) => step * perMetre >= 22 && step >= minor * 5) ?? 5;
+    // The scale: a flat strip from the ground to the target, ticked in centimetres on its
+    // inner edge and numbered every ten.
     ctx.fillStyle = palette.paper;
     ctx.fillRect(0, targetY, RULER_W, GROUND - targetY);
     ctx.strokeStyle = palette.muted;
@@ -146,38 +151,30 @@ export class LaneView {
     ctx.font = `500 10px ${palette.fontSans}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    const ticks = Math.round(frame.target / minor);
-    for (let k = 0; k <= ticks; k++) {
-      const value = k * minor;
-      const py = Math.round(y(value)) + 0.5;
-      const isLabel = Math.abs(value / labelled - Math.round(value / labelled)) < 1e-6;
-      const isHalf = Math.abs((2 * value) / labelled - Math.round((2 * value) / labelled)) < 1e-6;
-      const length = isLabel ? 11 : isHalf ? 7 : 4;
-      ctx.strokeStyle = isLabel ? palette.ink : palette.muted;
+    for (let cm = 0; cm <= 100; cm++) {
+      const py = Math.round(y(cm / 100)) + 0.5;
+      const length = cm % 10 === 0 ? 11 : cm % 5 === 0 ? 7 : 4;
+      ctx.strokeStyle = cm % 10 === 0 ? palette.ink : palette.muted;
       ctx.beginPath();
       ctx.moveTo(RULER_W - length, py);
       ctx.lineTo(RULER_W, py);
       ctx.stroke();
-      if (isLabel && value > 0 && value < frame.target - labelled * 0.5) {
+      if (cm % 10 === 0 && cm > 0 && cm < 100) {
         ctx.fillStyle = palette.muted;
-        ctx.fillText(String(Number((inCm ? value * 100 : value).toFixed(2))), 4, py);
+        ctx.fillText(String(cm), 4, py);
       }
     }
     ctx.fillStyle = palette.muted;
     ctx.fillText('0', 4, GROUND - 6);
-    // The target mark, heavier than the rest.
+    // The one-metre mark, heavier than the rest.
     ctx.fillStyle = palette.ink;
     ctx.fillRect(0, targetY - 1, RULER_W, 3);
     ctx.font = `800 11px ${palette.fontSans}`;
-    ctx.fillText(
-      inCm ? String(Math.round(frame.target * 100)) : metres(frame.target),
-      4,
-      targetY + 9,
-    );
+    ctx.fillText('100', 4, targetY + 9);
     ctx.font = `500 9px ${palette.fontSans}`;
     ctx.fillStyle = palette.muted;
     ctx.textBaseline = 'bottom';
-    ctx.fillText(inCm ? 'cm' : 'm', 4, targetY - 4);
+    ctx.fillText('cm', 4, targetY - 4);
 
     // Ground
     ctx.fillStyle = palette.ink;
@@ -196,10 +193,9 @@ export class LaneView {
       for (let i = 0; i < shown; i++) {
         const from = at;
         at += sticks[i];
-        if (from >= frame.yMax) break;
         const crossing = complete && i === sticks.length - 1;
         const y0 = y(from);
-        const y1 = Math.max(y(at), HEAD);
+        const y1 = y(at);
         const gap = y0 - y1 > 3 ? 1 : 0;
         const h = Math.max(1, y0 - y1 - gap);
         const colour = plain
@@ -223,16 +219,6 @@ export class LaneView {
           ctx.stroke();
           ctx.restore();
         }
-      }
-      if (at > frame.yMax) {
-        // The stack goes on past the top of the scale.
-        ctx.fillStyle = withAlpha(palette.accent, alpha);
-        ctx.beginPath();
-        ctx.moveTo(x, HEAD - 2);
-        ctx.lineTo(x + w / 2, HEAD - 2 - Math.min(8, w));
-        ctx.lineTo(x + w, HEAD - 2);
-        ctx.closePath();
-        ctx.fill();
       }
       return at;
     };
@@ -273,7 +259,7 @@ export class LaneView {
       const total = column(frame.top, frame.shown, STACK_X, stackW, 1, complete, false);
       if (complete) {
         // Overshoot: a rule beside the part of the stack that stands above the target.
-        const topY = Math.max(y(total), HEAD);
+        const topY = y(total);
         ctx.fillStyle = palette.accent;
         ctx.fillRect(STACK_X + stackW + 3, topY, 3, Math.max(1, targetY - topY));
       }

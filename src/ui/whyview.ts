@@ -1,12 +1,10 @@
-import { MEAN_STICK, type Summary, type Theory } from '../sim';
-import { fixed, metres } from './format';
+import { MEAN_STICK, TARGET, THEORY, type Summary } from '../sim';
+import { fixed } from './format';
 
 export interface WhyLane {
   /** What the lane is called on the page, such as "1,000 runs". */
   label: string;
-  target: number;
   summary: Summary;
-  theory: Theory;
 }
 
 interface Column {
@@ -82,41 +80,40 @@ export class WhyView {
 
   update(lanes: WhyLane[]): void {
     const has = lanes[0].summary.runs > 0;
-    const measuredTotal = (lane: WhyLane) => (has ? lane.summary.meanTotal : lane.theory.meanTotal);
-    const measuredCross = (lane: WhyLane) =>
-      has ? lane.summary.meanLast : lane.theory.meanCrossing;
+    const measuredTotal = (lane: WhyLane) => (has ? lane.summary.meanTotal : THEORY.meanTotal);
+    const measuredCross = (lane: WhyLane) => (has ? lane.summary.meanLast : THEORY.meanCrossing);
     const totalScale =
-      1.04 * Math.max(...lanes.map((l) => Math.max(l.theory.meanTotal, measuredTotal(l))));
+      1.04 * Math.max(...lanes.map((l) => Math.max(THEORY.meanTotal, measuredTotal(l))));
     const stickScale =
       1.04 *
-      Math.max(...lanes.map((l) => Math.max(l.theory.meanCrossing, measuredCross(l), MEAN_STICK)));
+      Math.max(...lanes.map((l) => Math.max(THEORY.meanCrossing, measuredCross(l), MEAN_STICK)));
     const pct = (value: number, scale: number) => `${Math.min(100, (100 * value) / scale)}%`;
 
     lanes.forEach((lane, i) => {
       const c = this.columns[i];
-      const { theory, summary, target } = lane;
+      const { summary } = lane;
       c.title.textContent = lane.label;
 
       const total = measuredTotal(lane);
       c.totalLabel.innerHTML =
         `<span>Stacks end at</span>` +
-        `<span><b>${has ? `${fixed(total, 3)} m` : '–'}</b> · theory ${fixed(theory.meanTotal, 3)} m</span>`;
-      c.totalLane.style.width = pct(target, totalScale);
-      c.totalOver.style.width = pct(Math.max(0, total - target), totalScale);
-      c.totalTick.style.left = pct(theory.meanTotal, totalScale);
+        `<span><b>${has ? `${fixed(total, 3)} m` : '–'}</b> · theory ${fixed(THEORY.meanTotal, 3)} m</span>`;
+      c.totalLane.style.width = pct(TARGET, totalScale);
+      c.totalOver.style.width = pct(Math.max(0, total - TARGET), totalScale);
+      c.totalTick.style.left = pct(THEORY.meanTotal, totalScale);
 
       const cross = measuredCross(lane);
       c.crossLabel.innerHTML =
         `<span>The stick that crosses</span>` +
-        `<span><b>${has ? `${fixed(cross, 3)} m` : '–'}</b> · theory ${fixed(theory.meanCrossing, 3)} m</span>`;
+        `<span><b>${has ? `${fixed(cross, 3)} m` : '–'}</b> · theory ${fixed(THEORY.meanCrossing, 3)} m</span>`;
       c.crossBar.style.width = pct(cross, stickScale);
-      c.crossTick.style.left = pct(theory.meanCrossing, stickScale);
+      c.crossTick.style.left = pct(THEORY.meanCrossing, stickScale);
 
       c.stickLabel.innerHTML = `<span>An average stick</span><span><b>${fixed(MEAN_STICK, 3)} m</b></span>`;
       c.stickBar.style.width = pct(MEAN_STICK, stickScale);
 
       c.wald.textContent = has
-        ? `${fixed(summary.meanCount, 3)} sticks × ${metres(MEAN_STICK)} = ${fixed(summary.meanCount * MEAN_STICK, 3)} m, and the stacks measured ${fixed(summary.meanTotal, 3)} m.`
+        ? `${fixed(summary.meanCount, 3)} sticks × ${MEAN_STICK} m = ${fixed(summary.meanCount * MEAN_STICK, 3)} m, and the stacks measured ${fixed(summary.meanTotal, 3)} m.`
         : '';
     });
   }

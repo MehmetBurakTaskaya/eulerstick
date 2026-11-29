@@ -27,7 +27,7 @@ export class ProofView {
   private readonly runCells: HTMLElement[] = [];
   private readonly pointSum: HTMLElement;
   private readonly runSum: HTMLElement;
-  /** Share of the lanes' runs that needed more than n sticks, or null off the 1 m target. */
+  /** Share of the longest lane's runs that needed more than n sticks, or null before any run. */
   private runShares: number[] | null = null;
   private runCount = 0;
   dirty = true;
@@ -91,10 +91,10 @@ export class ProofView {
     this.add(initial);
   }
 
-  /** The histogram of the longest lane, for the last column; null when its target is not 1 m. */
-  setRuns(hist: Float64Array | null, runs: number): void {
+  /** The histogram of the longest lane, for the last column. */
+  setRuns(hist: Float64Array, runs: number): void {
     this.runCount = runs;
-    if (!hist || runs === 0) this.runShares = null;
+    if (runs === 0) this.runShares = null;
     else {
       this.runShares = [];
       let atMost = 0;
@@ -157,11 +157,7 @@ export class ProofView {
     }
     this.pointSum.textContent = n > 0 ? fixed(sum, 5) : '–';
     this.runSum.textContent = this.runShares ? fixed(runSum, 5) : '–';
-    this.note.textContent =
-      (this.runShares
-        ? `The last column is the longest lane above, ${int(this.runCount)} runs so far. `
-        : 'The last column needs the lanes above to run at a 1 m target. ') +
-      'Both measured columns stop at n = 8, like the table; the terms beyond that add less than 0.000003.';
+    this.note.textContent = `The last column is the longest lane above, ${int(this.runCount)} runs so far. Both measured columns stop at n = 8, like the table; the terms beyond that add less than 0.000003.`;
   }
 
   draw(palette: Palette): void {

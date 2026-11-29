@@ -1,4 +1,4 @@
-import type { Summary, Theory, Track } from '../sim';
+import { THEORY, type Summary, type Track } from '../sim';
 import { compact, fixed, nameCount } from './format';
 import { fitCanvas, niceStep, withAlpha, type Palette } from './theme';
 
@@ -7,7 +7,6 @@ export interface SettleLane {
   label: string;
   track: Track;
   summary: Summary;
-  theory: Theory;
 }
 
 interface Column {
@@ -77,14 +76,14 @@ export class SettleView {
   update(lanes: SettleLane[], palette: Palette): void {
     lanes.forEach((lane, i) => {
       const c = this.columns[i];
-      const { summary, theory } = lane;
+      const { summary } = lane;
       c.title.textContent = lane.label;
 
-      const sd = Math.sqrt(theory.varCount);
+      const sd = Math.sqrt(THEORY.varCount);
       const runs = summary.runs;
       const [avg, avgT, dev, devT, se, seT] = c.cells;
       avg.textContent = runs > 0 ? fixed(summary.meanCount, 4) : '–';
-      avgT.textContent = nameCount(theory.meanCount);
+      avgT.textContent = nameCount(THEORY.meanCount);
       dev.textContent = runs > 1 ? fixed(Math.sqrt(summary.varCount), 4) : '–';
       devT.textContent = fixed(sd, 4);
       se.textContent = runs > 1 ? fixed(summary.seCount, 4) : '–';
@@ -94,7 +93,7 @@ export class SettleView {
       this.drawBars(c.bars, lane, palette, palette.lanes[i]);
       c.trace.setAttribute(
         'aria-label',
-        `Running average of lane ${i + 1}: ${fixed(summary.meanCount, 3)} after ${runs} runs, exact value ${fixed(theory.meanCount, 4)}`,
+        `Running average of lane ${i + 1}: ${fixed(summary.meanCount, 3)} after ${runs} runs, exact value ${fixed(THEORY.meanCount, 4)}`,
       );
       c.bars.setAttribute(
         'aria-label',
@@ -119,9 +118,9 @@ export class SettleView {
     const bottom = 26;
     const plotW = width - left - right;
     const plotH = TRACE_H - top - bottom;
-    const { theory, track } = lane;
-    const mu = theory.meanCount;
-    const sd = Math.sqrt(theory.varCount);
+    const { track } = lane;
+    const mu = THEORY.meanCount;
+    const sd = Math.sqrt(THEORY.varCount);
     const runs = track.tally.runs;
 
     const decades = Math.max(3, Math.ceil(Math.log10(Math.max(runs, 1)) - 1e-9));
@@ -242,7 +241,7 @@ export class SettleView {
     const bottom = 26;
     const plotW = width - left - right;
     const plotH = BARS_H - top - bottom;
-    const { pmf } = lane.theory;
+    const { pmf } = THEORY;
     const { hist, runs } = lane.track.tally;
 
     // The window covers every count with a chance of at least one in a thousand.

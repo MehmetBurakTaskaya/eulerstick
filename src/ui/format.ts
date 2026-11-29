@@ -6,11 +6,6 @@ export function fixed(value: number, digits: number): string {
   return Number.isFinite(value) ? value.toFixed(digits) : '–';
 }
 
-/** A length in metres without trailing zeros: 0.5 m, 1 m, 0.25 m. */
-export function metres(value: number): string {
-  return `${Number(value.toFixed(2))} m`;
-}
-
 export function plural(count: number, word: string): string {
   return `${int(count)} ${word}${count === 1 ? '' : 's'}`;
 }
