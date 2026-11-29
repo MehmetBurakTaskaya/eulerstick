@@ -186,26 +186,103 @@
         <div class="panel-head">
           <h2 id="proof-title">Where the e comes from</h2>
           <p>
-            The whole argument is three steps long, for sticks drawn evenly between 0 and 1 m and a
-            target of 1 m.
+            Three steps, for sticks drawn evenly between 0 and 1 m and a target of 1 m. None of them
+            needs more than counting.
           </p>
         </div>
-        <ol class="steps">
-          <li>
-            The chance that the first <var>n</var> sticks have still not passed one metre is
-            1/<var>n</var>!. Two sticks are a point in a square, one length along each side, and
-            they fit when the point lies under the diagonal: half the square. Three sticks are a
-            point in a cube and fit when it lies in the corner cut off by the plane through three
-            vertices: a pyramid with a sixth of the volume. Each further stick divides the chance by
-            the next whole number.
-          </li>
-          <li>
-            The expected number of sticks is the sum of those chances over
-            <var>n</var> = 0, 1, 2, …, because the run needs a stick number <var>n</var> + 1 exactly
-            when the first <var>n</var> have not passed.
-          </li>
-          <li>That sum is the series for e:</li>
-        </ol>
+        <div class="argument">
+          <ol class="steps">
+            <li>
+              <strong>Count the sticks one question at a time.</strong> For each stick in turn, ask
+              whether it gets laid at all. The first one always does. So does the second, because
+              one stick is at most a metre and has not passed it. The third is laid only if the
+              first two together are still under a metre, the fourth only if the first three are,
+              and so on. The average number of sticks is these chances added up: 1 + 1 + (chance
+              that two fit) + (chance that three fit) + …
+            </li>
+            <li>
+              <strong>The chance that <var>n</var> sticks fit is one in <var>n</var>!.</strong>
+              Mark on the scale where each stick ends. The sticks fit under a metre exactly when
+              those end marks are <var>n</var> points between 0 and 1, in increasing order. Going
+              from lengths to end marks only slides the possibilities sideways without squeezing or
+              stretching them, so the chance is the same as the chance that <var>n</var> numbers
+              picked at random between 0 and 1 happen to come out already sorted. They can come out
+              in <var>n</var>! orders, all equally likely, and one of those is sorted. Two numbers:
+              2 orders, chance 1/2. Three: 6 orders, chance 1/6. Four: 24 orders, chance 1/24, and
+              so on.
+            </li>
+            <li>
+              <strong>Add them up.</strong> The chances are 1, 1, 1/2, 1/6, 1/24, …, and that sum
+              has a name:
+            </li>
+          </ol>
+          <figure class="orders">
+            <svg
+              viewBox="0 0 420 140"
+              role="img"
+              aria-label="The six left-to-right orders in which three marks can land between 0 and 1; only the order 1, 2, 3 is highlighted"
+            >
+              <g transform="translate(0 0)" class="is-sorted">
+                <path d="M12 30H188" />
+                <circle cx="40" cy="30" r="5" />
+                <text x="40" y="17">1</text>
+                <circle cx="100" cy="30" r="5" />
+                <text x="100" y="17">2</text>
+                <circle cx="160" cy="30" r="5" />
+                <text x="160" y="17">3</text>
+              </g>
+              <g transform="translate(220 0)">
+                <path d="M12 30H188" />
+                <circle cx="40" cy="30" r="5" />
+                <text x="40" y="17">1</text>
+                <circle cx="100" cy="30" r="5" />
+                <text x="100" y="17">3</text>
+                <circle cx="160" cy="30" r="5" />
+                <text x="160" y="17">2</text>
+              </g>
+              <g transform="translate(0 46)">
+                <path d="M12 30H188" />
+                <circle cx="40" cy="30" r="5" />
+                <text x="40" y="17">2</text>
+                <circle cx="100" cy="30" r="5" />
+                <text x="100" y="17">1</text>
+                <circle cx="160" cy="30" r="5" />
+                <text x="160" y="17">3</text>
+              </g>
+              <g transform="translate(220 46)">
+                <path d="M12 30H188" />
+                <circle cx="40" cy="30" r="5" />
+                <text x="40" y="17">2</text>
+                <circle cx="100" cy="30" r="5" />
+                <text x="100" y="17">3</text>
+                <circle cx="160" cy="30" r="5" />
+                <text x="160" y="17">1</text>
+              </g>
+              <g transform="translate(0 92)">
+                <path d="M12 30H188" />
+                <circle cx="40" cy="30" r="5" />
+                <text x="40" y="17">3</text>
+                <circle cx="100" cy="30" r="5" />
+                <text x="100" y="17">1</text>
+                <circle cx="160" cy="30" r="5" />
+                <text x="160" y="17">2</text>
+              </g>
+              <g transform="translate(220 92)">
+                <path d="M12 30H188" />
+                <circle cx="40" cy="30" r="5" />
+                <text x="40" y="17">3</text>
+                <circle cx="100" cy="30" r="5" />
+                <text x="100" y="17">2</text>
+                <circle cx="160" cy="30" r="5" />
+                <text x="160" y="17">1</text>
+              </g>
+            </svg>
+            <figcaption>
+              Three marks dropped at random between 0 and 1 land in one of six left-to-right orders,
+              all equally likely. Only one of them reads 1, 2, 3.
+            </figcaption>
+          </figure>
+        </div>
         <p
           class="formula"
           role="math"
@@ -213,6 +290,12 @@
         >
           E[<var>N</var>] = 1 + 1 + <span class="frac">1/2!</span> +
           <span class="frac">1/3!</span> + <span class="frac">1/4!</span> + … = e = 2.71828…
+        </p>
+        <p class="formula-note">
+          Here 2! = 2, 3! = 6 and 4! = 24 are the numbers of orders from step 2. The square and the
+          cube below show the same shares directly in terms of lengths: the triangle where two
+          sticks fit is half the square, and the corner where three fit is a sixth of the cube. Four
+          sticks would need a fourth dimension, but the rule carries on.
         </p>
         <div class="panel-controls">
           <button class="primary" id="proof-more" type="button">Drop 500 more points</button>
@@ -244,10 +327,10 @@
               <thead>
                 <tr>
                   <th scope="col"><var>n</var></th>
-                  <th scope="col">chance <var>n</var> sticks have not passed</th>
+                  <th scope="col">chance that stick <var>n</var> + 1 is laid</th>
                   <th scope="col">sum so far</th>
-                  <th scope="col">share of these points</th>
-                  <th scope="col">share of runs needing more than <var>n</var></th>
+                  <th scope="col">points where <var>n</var> sticks fit</th>
+                  <th scope="col">runs that laid stick <var>n</var> + 1</th>
                 </tr>
               </thead>
               <tbody></tbody>
@@ -329,12 +412,38 @@
               <dd id="digits-right">–</dd>
             </div>
           </dl>
-          <div class="chart-wrap">
+          <div class="digits-charts">
+            <p class="chart-caption">
+              Size of the error, |estimate − e|, on logarithmic axes. Dashed: one and two standard
+              errors.
+            </p>
             <canvas
               id="digits-canvas"
               role="img"
-              aria-label="Absolute error of the estimate against the number of runs, both on logarithmic axes"
+              aria-label="Absolute error of the estimate against the number of runs, both on logarithmic axes, with guide lines at one and two standard errors"
             ></canvas>
+            <p class="chart-note">
+              The sharp downward spikes are not a fault and not sudden precision. By chance the
+              estimate drifts a little above e, then a little below, and every time it crosses e the
+              error passes through zero, which on a logarithmic axis is a deep dip. The dips are
+              luck. The honest measure is the falling band: the error should lie under the lower
+              dashed line (one standard error) about 68% of the time and under the upper one (two)
+              about 95% of the time.
+            </p>
+            <p class="chart-caption">
+              The same error with its sign, counted in standard errors: (estimate − e) × √runs /
+              0.875
+            </p>
+            <canvas
+              id="digits-signed"
+              role="img"
+              aria-label="Signed error of the estimate in units of its standard error against the number of runs"
+            ></canvas>
+            <p class="chart-note">
+              Seen this way nothing dramatic happens: the estimate wanders above and below e and
+              stays within two standard errors most of the time. Each crossing of the middle line is
+              one of the spikes above.
+            </p>
           </div>
         </div>
         <p class="panel-summary" id="digits-note"></p>

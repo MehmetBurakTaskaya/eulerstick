@@ -91,13 +91,17 @@ const explorerView = new ExplorerView(
   $<HTMLCanvasElement>('explorer-canvas'),
   $('explorer-readout'),
 );
-const digitsView = new DigitsView($<HTMLCanvasElement>('digits-canvas'), {
-  estimate: $('digits-estimate'),
-  runs: $('digits-runs'),
-  se: $('digits-se'),
-  error: $('digits-error'),
-  right: $('digits-right'),
-});
+const digitsView = new DigitsView(
+  $<HTMLCanvasElement>('digits-canvas'),
+  $<HTMLCanvasElement>('digits-signed'),
+  {
+    estimate: $('digits-estimate'),
+    runs: $('digits-runs'),
+    se: $('digits-se'),
+    error: $('digits-error'),
+    right: $('digits-right'),
+  },
+);
 
 const syncControls = buildControls(
   $<HTMLFormElement>('settings'),
