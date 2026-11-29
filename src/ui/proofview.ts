@@ -138,13 +138,15 @@ export class ProofView {
     const share = (k: number) => (n > 0 ? this.fits[k] / n : NaN);
     this.status.textContent = n > 0 ? `${int(n)} points, seed ${this.seed}.` : 'No points.';
     this.squareNote.innerHTML =
-      n > 0
-        ? `Two sticks: <b>${int(this.fits[2])}</b> of ${int(n)} points lie under the diagonal, a share of <b>${fixed(share(2), 3)}</b>. The triangle is exactly 1/2 of the square.`
-        : 'Two sticks: one point per pair of lengths.';
+      '<b>Triangle: 1/2 × base × height = 1/2 × 1 × 1 = 1/2.</b> ' +
+      (n > 0
+        ? `Of ${int(n)} points, ${int(this.fits[2])} lie under the diagonal: a share of ${fixed(share(2), 3)}.`
+        : 'One point per pair of lengths.');
     this.cubeNote.innerHTML =
-      n > 0
-        ? `Three sticks: <b>${int(this.fits[3])}</b> of ${int(n)} points lie in the corner, a share of <b>${fixed(share(3), 3)}</b>. The pyramid is exactly 1/6 of the cube. Drag to turn it.`
-        : 'Three sticks: one point per triple of lengths.';
+      '<b>Pyramid: 1/3 × base × height = 1/3 × 1/2 × 1 = 1/6.</b> The base is the triangle from the square, shaded on the floor; the height runs along the third stick. ' +
+      (n > 0
+        ? `Of ${int(n)} points, ${int(this.fits[3])} lie in the corner: a share of ${fixed(share(3), 3)}. Drag to turn it.`
+        : 'One point per triple of lengths. Drag to turn it.');
     let sum = 0;
     let runSum = 0;
     for (let k = 0; k <= DIMS; k++) {
@@ -216,12 +218,12 @@ export class ProofView {
     ctx.textBaseline = 'top';
     ctx.fillText('0', px(0), py(0) + 5);
     ctx.fillText('1 m', px(1), py(0) + 5);
-    ctx.fillText('first stick', px(0.5), py(0) + 5);
+    ctx.fillText('first stick: base 1', px(0.5), py(0) + 5);
     ctx.save();
     ctx.translate(px(0) - 8, py(0.5));
     ctx.rotate(-Math.PI / 2);
     ctx.textBaseline = 'bottom';
-    ctx.fillText('second stick', 0, 0);
+    ctx.fillText('second stick: height 1', 0, 0);
     ctx.restore();
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
@@ -283,6 +285,20 @@ export class ProofView {
     ctx.closePath();
     ctx.fill();
 
+    // The pyramid's base: the triangle from the square, lying on the floor of the cube.
+    const floor = [
+      [0, 0, 0],
+      [1, 0, 0],
+      [0, 1, 0],
+    ].map((p) => project(p[0], p[1], p[2]));
+    ctx.fillStyle = withAlpha(palette.lanes[0], 0.3);
+    ctx.beginPath();
+    ctx.moveTo(floor[0][0], floor[0][1]);
+    ctx.lineTo(floor[1][0], floor[1][1]);
+    ctx.lineTo(floor[2][0], floor[2][1]);
+    ctx.closePath();
+    ctx.fill();
+
     const first = Math.max(0, this.count - DRAWN);
     const order: Array<[number, number, number, boolean]> = [];
     for (let i = first; i < this.count; i++) {
@@ -315,7 +331,7 @@ export class ProofView {
     ctx.font = `500 11px ${palette.fontSans}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    const names = ['first', 'second', 'third'];
+    const names = ['first', 'second', 'third: height 1'];
     const axes = [
       [1, 0, 0],
       [0, 1, 0],
@@ -323,6 +339,8 @@ export class ProofView {
     ];
     const origin = project(0, 0, 0);
     axes.forEach((axis, k) => {
+      // The height of the pyramid is drawn heavier than the two edges of its base.
+      ctx.lineWidth = k === 2 ? 3 : 1.5;
       line([0, 0, 0], axis);
       const end = project(axis[0], axis[1], axis[2]);
       const dx = end[0] - origin[0];
@@ -330,5 +348,13 @@ export class ProofView {
       const length = Math.hypot(dx, dy) || 1;
       ctx.fillText(names[k], end[0] + (dx / length) * 18, end[1] + (dy / length) * 11);
     });
+    const centre = project(1 / 3, 1 / 3, 0);
+    ctx.fillStyle = palette.lanes[0];
+    ctx.font = `700 11px ${palette.fontSans}`;
+    ctx.strokeStyle = palette.surface;
+    ctx.lineWidth = 4;
+    ctx.lineJoin = 'round';
+    ctx.strokeText('base 1/2', centre[0], centre[1]);
+    ctx.fillText('base 1/2', centre[0], centre[1]);
   }
 }
