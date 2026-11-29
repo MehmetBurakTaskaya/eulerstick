@@ -18,11 +18,11 @@ There is a known mathematical result: lay sticks of random length between 0 and 
 - **Nested runs.** Run number k is the same run in every lane, so with one seed the first 10 runs of every lane are the same 10 runs and the first 1,000 runs of the two longer lanes are the same 1,000. The three averages are one experiment read off at three moments.
 - **Playback that speeds up.** The first dozen runs are stacked stick by stick; after that whole runs go by faster and faster. A lane stops at its budget and shows its final average, its distance from e and how many digits agree.
 - **One chart under the lanes.** The running averages on a logarithmic axis, inside a funnel of two standard errors around the exact value, with a post where each lane stops.
-- **Where the e comes from.** The argument in three steps and one formula, the geometry behind 1/2 and 1/6 as sampled points in a square and a cube, and a table that puts each term 1/n! of the series and its running sum beside the measured share of runs that needed more than n sticks.
+- **Where the e comes from.** The argument in three plain steps and one formula (why the chances are 1, 1, 1/2, 1/6, 1/24 and why they are added up), the geometry behind 1/2 and 1/6 as sampled points in a square and a cube, and a table that puts each term 1/n! of the series and its running sum beside the measured share of runs that needed more than n sticks.
 - **Why is it not two?** Where the stacks actually end, and how long the stick that crosses the line is, measured against Wald's identity and the length-biased (inspection paradox) theory.
 - **The average takes its time.** The convergence chart lane by lane, and a histogram of the count with the exact probabilities marked on the bars.
 - **Move the target.** The exact expected count for every target from 0 to 10 m with simulated points on top: e^t up to one metre, a corner there, and then the straight line 2t + 2/3.
-- **A very slow way to compute e.** A Web Worker that does nothing but count sticks, with the estimate, its standard error and the number of correct digits.
+- **A very slow way to compute e.** A Web Worker that does nothing but count sticks, with the estimate, its standard error and the number of correct digits, and two charts of the error: its size against the 1/√runs band, and its sign counted in standard errors, which explains the spikes in the first.
 
 ![The lane-by-lane charts: running averages entering the funnel of two standard errors, with the histograms filling in below](docs/media/settle.gif)
 
@@ -34,33 +34,33 @@ $$N = \min\{\, n : S_n > t \,\}$$
 
 ### Why the answer is e
 
-Take a target of 1 m. The argument has three steps.
+Take a target of 1 m. The argument has three steps, and none of them needs more than counting.
 
-1. **The chance that the first $n$ sticks have still not passed one metre is $1/n!$.** Two sticks are a point in the unit square and fit when the point lies under the diagonal: half the square. Three sticks are a point in the unit cube and fit when it lies in a corner pyramid: a sixth of the cube. In $n$ dimensions the corner has volume $1/n!$.
+1. **Count the sticks one question at a time.** For each stick in turn, ask whether it gets laid at all. The first one always does. So does the second, because one stick is at most a metre and has not passed it. The third is laid only if the first two together are still under a metre, the fourth only if the first three are, and so on. The average number of sticks is these chances added up:
 
-   $$P(N > n) = P(S_n \le 1) = \frac{1}{n!}$$
+   $$E[N] = 1 + 1 + P(\text{two fit}) + P(\text{three fit}) + \dots = \sum_{n \ge 0} P(S_n \le 1)$$
 
-2. **The expected number of sticks is the sum of those chances** over $n = 0, 1, 2, \dots$, because stick number $n + 1$ is needed exactly when the first $n$ have not passed.
+2. **The chance that $n$ sticks fit is one in $n!$.** Mark on the scale where each stick ends. The sticks fit under a metre exactly when those end marks are $n$ points between 0 and 1, in increasing order. Going from lengths to end marks is a shear, which changes no volumes, so the chance is the same as the chance that $n$ numbers picked at random between 0 and 1 happen to come out already sorted. They can come out in $n!$ orders, all equally likely, and one of those is sorted. Two numbers: 2 orders, chance 1/2 (in terms of lengths, the triangle under the diagonal of the unit square). Three: 6 orders, chance 1/6 (a corner pyramid of the unit cube). Four: 24 orders, chance 1/24, which can no longer be drawn but follows the same rule.
 
-   $$E[N] = \sum_{n \ge 0} P(N > n)$$
+   $$P(S_n \le 1) = \frac{1}{n!}$$
 
-3. **That sum is the series for e.**
+3. **Add them up.** The sum is the series for e:
 
    $$E[N] = 1 + 1 + \frac{1}{2!} + \frac{1}{3!} + \frac{1}{4!} + \dots = e = 2.71828\ldots$$
 
 The partial sums are 1, 2, 2.5, 2.6667, 2.7083, 2.7167, 2.7181, 2.71825, 2.71828. The page shows them term by term next to what the runs give; from a million runs (`npm run measure`):
 
-| $n$ |  $1/n!$ | Sum so far | Share of runs needing more than $n$ sticks |
-| --: | ------: | ---------: | -----------------------------------------: |
-|   0 |       1 |          1 |                                    1.00000 |
-|   1 |       1 |          2 |                                    1.00000 |
-|   2 | 0.50000 |    2.50000 |                                    0.49926 |
-|   3 | 0.16667 |    2.66667 |                                    0.16583 |
-|   4 | 0.04167 |    2.70833 |                                    0.04119 |
-|   5 | 0.00833 |    2.71667 |                                    0.00831 |
-|   6 | 0.00139 |    2.71806 |                                    0.00139 |
-|   7 | 0.00020 |    2.71825 |                                    0.00020 |
-|   8 | 0.00002 |    2.71828 |                                    0.00002 |
+| $n$ | Chance that stick $n + 1$ is laid, $1/n!$ | Sum so far | Share of runs that laid stick $n + 1$ |
+| --: | ----------------------------------------: | ---------: | ------------------------------------: |
+|   0 |                                         1 |          1 |                               1.00000 |
+|   1 |                                         1 |          2 |                               1.00000 |
+|   2 |                                   0.50000 |    2.50000 |                               0.49926 |
+|   3 |                                   0.16667 |    2.66667 |                               0.16583 |
+|   4 |                                   0.04167 |    2.70833 |                               0.04119 |
+|   5 |                                   0.00833 |    2.71667 |                               0.00831 |
+|   6 |                                   0.00139 |    2.71806 |                               0.00139 |
+|   7 |                                   0.00020 |    2.71825 |                               0.00020 |
+|   8 |                                   0.00002 |    2.71828 |                               0.00002 |
 
 The count itself has the distribution $P(N = n) = (n-1)/n!$ and variance $3e - e^2 \approx 0.766$.
 

@@ -18,11 +18,11 @@ Bilinen bir matematiksel sonuç var: 0 ile 1 m arasında rastgele uzunlukta çub
 - **İç içe koşular.** k numaralı koşu her şeritte aynı koşudur; aynı tohumla her şeridin ilk 10 koşusu aynı 10 koşudur, uzun iki şeridin ilk 1.000 koşusu da aynı 1.000 koşudur. Üç ortalama, tek bir deneyin üç ayrı andaki hâlidir.
 - **Hızlanan oynatma.** İlk on iki koşu çubuk çubuk dizilir; sonrasında koşular bütün hâlinde ve giderek hızlanarak geçer. Şerit, koşu sayısı dolunca durur ve son ortalamasını, e'den uzaklığını ve kaç basamağın tuttuğunu gösterir.
 - **Şeritlerin altında tek grafik.** Logaritmik eksende o ana kadarki ortalamalar, kesin değerin çevresinde iki standart hatalık huni içinde; her şeridin durduğu yerde bir direk.
-- **e nereden geliyor.** Üç adımda ve tek formülde akıl yürütme; 1/2 ile 1/6'nın ardındaki geometri, bir karede ve bir küpte örneklenen noktalarla; serinin her 1/n! terimini ve o ana kadarki toplamı, n'den fazla çubuk gerektiren koşuların ölçülen payının yanına koyan bir tablo.
+- **e nereden geliyor.** Üç sade adımda ve tek formülde akıl yürütme (olasılıklar neden 1, 1, 1/2, 1/6, 1/24 ve neden toplanıyorlar); 1/2 ile 1/6'nın ardındaki geometri, bir karede ve bir küpte örneklenen noktalarla; serinin her 1/n! terimini ve o ana kadarki toplamı, n'den fazla çubuk gerektiren koşuların ölçülen payının yanına koyan bir tablo.
 - **Neden iki değil?** Yığınların gerçekte nerede bittiği ve çizgiyi geçen çubuğun ne kadar uzun olduğu; Wald özdeşliği ve uzunluk yanlı örnekleme (denetim paradoksu) kuramıyla karşılaştırmalı.
 - **Ortalama acele etmez.** Yakınsama grafiği şerit şerit; altında da çubuk sayısının histogramı, çubukların üstünde kesin olasılıklarla.
 - **Hedefi oynat.** 0 ile 10 m arasındaki her hedef için kesin beklenen sayı, üstünde benzetim noktalarıyla: bir metreye kadar e^t, orada bir köşe, sonra 2t + 2/3 doğrusu.
-- **e'yi hesaplamanın çok yavaş bir yolu.** Çubuk saymaktan başka iş yapmayan bir Web Worker; tahmin, standart hatası ve doğru basamak sayısıyla.
+- **e'yi hesaplamanın çok yavaş bir yolu.** Çubuk saymaktan başka iş yapmayan bir Web Worker; tahmin, standart hatası ve doğru basamak sayısıyla; ayrıca hatanın iki grafiğiyle: 1/√koşu bandına karşı büyüklüğü ve standart hata cinsinden işaretli hâli. İkincisi, birincideki sivri inişleri açıklar.
 
 ![Şerit şerit grafikler: ortalamalar iki standart hatalık huniye giriyor, altta histogramlar doluyor](docs/media/settle.gif)
 
@@ -34,33 +34,33 @@ $$N = \min\{\, n : S_n > t \,\}$$
 
 ### Cevap neden e
 
-Hedef 1 m olsun. Akıl yürütme üç adımdır.
+Hedef 1 m olsun. Akıl yürütme üç adımdır ve hiçbiri saymaktan fazlasını istemez.
 
-1. **İlk $n$ çubuğun hâlâ bir metreyi geçmemiş olma olasılığı $1/n!$'dir.** İki çubuk birim karede bir noktadır ve nokta köşegenin altındaysa sığar: karenin yarısı. Üç çubuk birim küpte bir noktadır ve köşedeki piramidin içindeyse sığar: küpün altıda biri. $n$ boyutta bu köşenin hacmi $1/n!$'dir.
+1. **Çubukları tek tek, birer soruyla say.** Sırayla her çubuk için "bu çubuk dizilir mi?" diye sor. Birincisi her zaman dizilir. İkincisi de öyle, çünkü tek çubuk en fazla bir metredir ve metreyi geçmiş olamaz. Üçüncüsü ancak ilk ikisi birlikte hâlâ bir metrenin altındaysa dizilir, dördüncüsü ancak ilk üçü öyleyse, ve böyle sürer. Ortalama çubuk sayısı bu olasılıkların toplamıdır:
 
-   $$P(N > n) = P(S_n \le 1) = \frac{1}{n!}$$
+   $$E[N] = 1 + 1 + P(\text{ikisi sığar}) + P(\text{üçü sığar}) + \dots = \sum_{n \ge 0} P(S_n \le 1)$$
 
-2. **Beklenen çubuk sayısı, bu olasılıkların** $n = 0, 1, 2, \dots$ **üzerinden toplamıdır**; çünkü $n + 1$ numaralı çubuk, tam da ilk $n$ çubuk hedefi geçmediğinde gerekir.
+2. **$n$ çubuğun sığma olasılığı $n!$'de birdir.** Her çubuğun bittiği yeri ölçeğin üstünde işaretle. Çubuklar bir metrenin altına tam olarak, bu bitiş işaretleri 0 ile 1 arasında artan sırada $n$ nokta olduğunda sığar. Uzunluklardan bitiş işaretlerine geçmek bir kaydırmadır ve hacimleri değiştirmez; dolayısıyla bu olasılık, 0 ile 1 arasından rastgele seçilen $n$ sayının kendiliğinden sıralı çıkma olasılığıyla aynıdır. Sayılar $n!$ farklı sırada çıkabilir, hepsi eşit olasılıklıdır ve bunlardan yalnızca biri sıralıdır. İki sayı: 2 sıra, olasılık 1/2 (uzunluklar cinsinden, birim karede köşegenin altındaki üçgen). Üç sayı: 6 sıra, olasılık 1/6 (birim küpün köşesindeki piramit). Dört sayı: 24 sıra, olasılık 1/24; artık çizilemez ama aynı kurala uyar.
 
-   $$E[N] = \sum_{n \ge 0} P(N > n)$$
+   $$P(S_n \le 1) = \frac{1}{n!}$$
 
-3. **Bu toplam e'nin serisidir.**
+3. **Topla.** Bu toplam e'nin serisidir:
 
    $$E[N] = 1 + 1 + \frac{1}{2!} + \frac{1}{3!} + \frac{1}{4!} + \dots = e = 2{,}71828\ldots$$
 
 Kısmi toplamlar 1, 2, 2,5, 2,6667, 2,7083, 2,7167, 2,7181, 2,71825, 2,71828 diye gider. Sayfa bunları terim terim, koşuların verdiğiyle yan yana gösterir; bir milyon koşudan (`npm run measure`):
 
-| $n$ |  $1/n!$ | O ana kadarki toplam | $n$'den fazla çubuk gerektiren koşuların payı |
-| --: | ------: | -------------------: | --------------------------------------------: |
-|   0 |       1 |                    1 |                                       1,00000 |
-|   1 |       1 |                    2 |                                       1,00000 |
-|   2 | 0,50000 |              2,50000 |                                       0,49926 |
-|   3 | 0,16667 |              2,66667 |                                       0,16583 |
-|   4 | 0,04167 |              2,70833 |                                       0,04119 |
-|   5 | 0,00833 |              2,71667 |                                       0,00831 |
-|   6 | 0,00139 |              2,71806 |                                       0,00139 |
-|   7 | 0,00020 |              2,71825 |                                       0,00020 |
-|   8 | 0,00002 |              2,71828 |                                       0,00002 |
+| $n$ | $n + 1$ numaralı çubuğun dizilme olasılığı, $1/n!$ | O ana kadarki toplam | $n + 1$ numaralı çubuğu dizen koşuların payı |
+| --: | -------------------------------------------------: | -------------------: | -------------------------------------------: |
+|   0 |                                                  1 |                    1 |                                      1,00000 |
+|   1 |                                                  1 |                    2 |                                      1,00000 |
+|   2 |                                            0,50000 |              2,50000 |                                      0,49926 |
+|   3 |                                            0,16667 |              2,66667 |                                      0,16583 |
+|   4 |                                            0,04167 |              2,70833 |                                      0,04119 |
+|   5 |                                            0,00833 |              2,71667 |                                      0,00831 |
+|   6 |                                            0,00139 |              2,71806 |                                      0,00139 |
+|   7 |                                            0,00020 |              2,71825 |                                      0,00020 |
+|   8 |                                            0,00002 |              2,71828 |                                      0,00002 |
 
 Sayının kendi dağılımı $P(N = n) = (n-1)/n!$, varyansı $3e - e^2 \approx 0{,}766$'dır.
 
