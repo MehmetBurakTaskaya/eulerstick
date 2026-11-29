@@ -18,11 +18,11 @@ Bilinen bir matematiksel sonuç var: 0 ile 1 m arasında rastgele uzunlukta çub
 - **İç içe koşular.** k numaralı koşu her şeritte aynı koşudur; aynı tohumla her şeridin ilk 10 koşusu aynı 10 koşudur, uzun iki şeridin ilk 1.000 koşusu da aynı 1.000 koşudur. Üç ortalama, tek bir deneyin üç ayrı andaki hâlidir.
 - **Hızlanan oynatma.** İlk on iki koşu çubuk çubuk dizilir; sonrasında koşular bütün hâlinde ve giderek hızlanarak geçer. Şerit, koşu sayısı dolunca durur ve son ortalamasını, e'den uzaklığını ve kaç basamağın tuttuğunu gösterir.
 - **Şeritlerin altında tek grafik.** Logaritmik eksende o ana kadarki ortalamalar, kesin değerin çevresinde iki standart hatalık huni içinde; her şeridin durduğu yerde bir direk.
-- **e nereden geliyor.** Üç sade adımda ve tek formülde akıl yürütme (olasılıklar neden 1, 1, 1/2, 1/6, 1/24 ve neden toplanıyorlar); 1/2 ile 1/6'nın ardındaki geometri, bir karede ve bir küpte örneklenen noktalarla; serinin her 1/n! terimini ve o ana kadarki toplamı, n'den fazla çubuk gerektiren koşuların ölçülen payının yanına koyan bir tablo.
+- **e nereden geliyor.** Okul geometrisiyle dört kısa adımda ve tek formülde akıl yürütme (olasılıklar neden 1, 1, 1/2, 1/6, 1/24 ve neden toplanıyorlar); 1/2 ile 1/6'nın ardındaki geometri, bir karede ve bir küpte örneklenen noktalarla; serinin her 1/n! terimini ve o ana kadarki toplamı, n'den fazla çubuk gerektiren koşuların ölçülen payının yanına koyan bir tablo.
 - **Neden iki değil?** Yığınların gerçekte nerede bittiği ve çizgiyi geçen çubuğun ne kadar uzun olduğu; Wald özdeşliği ve uzunluk yanlı örnekleme (denetim paradoksu) kuramıyla karşılaştırmalı.
 - **Ortalama acele etmez.** Yakınsama grafiği şerit şerit; altında da çubuk sayısının histogramı, çubukların üstünde kesin olasılıklarla.
 - **Hedefi oynat.** 0 ile 10 m arasındaki her hedef için kesin beklenen sayı, üstünde benzetim noktalarıyla: bir metreye kadar e^t, orada bir köşe, sonra 2t + 2/3 doğrusu.
-- **e'yi hesaplamanın çok yavaş bir yolu.** Çubuk saymaktan başka iş yapmayan bir Web Worker; tahmin, standart hatası ve doğru basamak sayısıyla; ayrıca hatanın iki grafiğiyle: 1/√koşu bandına karşı büyüklüğü ve standart hata cinsinden işaretli hâli. İkincisi, birincideki sivri inişleri açıklar.
+- **e'yi hesaplamanın çok yavaş bir yolu.** Çubuk saymaktan başka iş yapmayan bir Web Worker; tahmin, standart hatası ve doğru basamak sayısıyla; ayrıca tahminin e'nin çevresinde, her yüz kat koşuda on kat daralan bir bandın içinde gezindiğini gösteren bir grafikle.
 
 ![Şerit şerit grafikler: ortalamalar iki standart hatalık huniye giriyor, altta histogramlar doluyor](docs/media/settle.gif)
 
@@ -34,19 +34,27 @@ $$N = \min\{\, n : S_n > t \,\}$$
 
 ### Cevap neden e
 
-Hedef 1 m olsun. Akıl yürütme üç adımdır ve hiçbiri saymaktan fazlasını istemez.
+Hedef 1 m olsun. Akıl yürütme okul geometrisinden fazlasını istemez.
 
 1. **Çubukları tek tek, birer soruyla say.** Sırayla her çubuk için "bu çubuk dizilir mi?" diye sor. Birincisi her zaman dizilir. İkincisi de öyle, çünkü tek çubuk en fazla bir metredir ve metreyi geçmiş olamaz. Üçüncüsü ancak ilk ikisi birlikte hâlâ bir metrenin altındaysa dizilir, dördüncüsü ancak ilk üçü öyleyse, ve böyle sürer. Ortalama çubuk sayısı bu olasılıkların toplamıdır:
 
-   $$E[N] = 1 + 1 + P(\text{ikisi sığar}) + P(\text{üçü sığar}) + \dots = \sum_{n \ge 0} P(S_n \le 1)$$
+   $$E[N] = 1 + 1 + P(\text{ikisi sığar}) + P(\text{üçü sığar}) + \dots$$
 
-2. **$n$ çubuğun sığma olasılığı $n!$'de birdir.** Her çubuğun bittiği yeri ölçeğin üstünde işaretle. Çubuklar bir metrenin altına tam olarak, bu bitiş işaretleri 0 ile 1 arasında artan sırada $n$ nokta olduğunda sığar. Uzunluklardan bitiş işaretlerine geçmek bir kaydırmadır ve hacimleri değiştirmez; dolayısıyla bu olasılık, 0 ile 1 arasından rastgele seçilen $n$ sayının kendiliğinden sıralı çıkma olasılığıyla aynıdır. Sayılar $n!$ farklı sırada çıkabilir, hepsi eşit olasılıklıdır ve bunlardan yalnızca biri sıralıdır. İki sayı: 2 sıra, olasılık 1/2 (uzunluklar cinsinden, birim karede köşegenin altındaki üçgen). Üç sayı: 6 sıra, olasılık 1/6 (birim küpün köşesindeki piramit). Dört sayı: 24 sıra, olasılık 1/24; artık çizilemez ama aynı kurala uyar.
+2. **İki çubuk yarı yarıya sığar.** Birinci uzunluğu birim karenin bir kenarı, ikincisini öteki kenarı boyunca çiz; böylece her çubuk çifti karede bir nokta olur. İkisi bir metrenin altına, nokta köşegenin altındaysa sığar. Bu bölge bir üçgendir: taban çarpı yüksekliğin yarısı.
 
-   $$P(S_n \le 1) = \frac{1}{n!}$$
+   $$P(\text{ikisi sığar}) = \tfrac{1}{2} \times 1 \times 1 = \tfrac{1}{2}$$
 
-3. **Topla.** Bu toplam e'nin serisidir:
+3. **Üç çubuk altıda bir sığar.** Üçüncü uzunlukla kare bir küpe dönüşür; üçü, nokta uzunlukların toplamının tam bir metre ettiği düzlemin kestiği köşedeyse sığar. Bu köşe bir piramittir; tabanı az önceki üçgen (alanı 1/2), yüksekliği 1'dir: taban çarpı yüksekliğin üçte biri.
 
-   $$E[N] = 1 + 1 + \frac{1}{2!} + \frac{1}{3!} + \frac{1}{4!} + \dots = e = 2{,}71828\ldots$$
+   $$P(\text{üçü sığar}) = \tfrac{1}{3} \times \tfrac{1}{2} \times 1 = \tfrac{1}{6}$$
+
+4. **Her yeni çubuk bir kez daha böler.** Dördüncü çubuk dördüncü bir boyut ister; çizilemez ama kural sürer: $n$ boyuttaki köşe, taban çarpı yüksekliğin $1/n$'idir. Yani dört çubuk $\tfrac14 \times \tfrac16 = \tfrac1{24}$, beş çubuk $\tfrac15 \times \tfrac1{24} = \tfrac1{120}$ olasılıkla sığar; $n$ çubuk için
+
+   $$P(n \text{ çubuk sığar}) = \frac{1}{2 \times 3 \times 4 \times \dots \times n} = \frac{1}{n!}$$
+
+Bunları toplamak e'nin serisini verir:
+
+$$E[N] = 1 + 1 + \frac{1}{2!} + \frac{1}{3!} + \frac{1}{4!} + \dots = e = 2{,}71828\ldots$$
 
 Kısmi toplamlar 1, 2, 2,5, 2,6667, 2,7083, 2,7167, 2,7181, 2,71825, 2,71828 diye gider. Sayfa bunları terim terim, koşuların verdiğiyle yan yana gösterir; bir milyon koşudan (`npm run measure`):
 

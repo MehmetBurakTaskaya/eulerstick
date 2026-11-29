@@ -18,11 +18,11 @@ There is a known mathematical result: lay sticks of random length between 0 and 
 - **Nested runs.** Run number k is the same run in every lane, so with one seed the first 10 runs of every lane are the same 10 runs and the first 1,000 runs of the two longer lanes are the same 1,000. The three averages are one experiment read off at three moments.
 - **Playback that speeds up.** The first dozen runs are stacked stick by stick; after that whole runs go by faster and faster. A lane stops at its budget and shows its final average, its distance from e and how many digits agree.
 - **One chart under the lanes.** The running averages on a logarithmic axis, inside a funnel of two standard errors around the exact value, with a post where each lane stops.
-- **Where the e comes from.** The argument in three plain steps and one formula (why the chances are 1, 1, 1/2, 1/6, 1/24 and why they are added up), the geometry behind 1/2 and 1/6 as sampled points in a square and a cube, and a table that puts each term 1/n! of the series and its running sum beside the measured share of runs that needed more than n sticks.
+- **Where the e comes from.** The argument in four short steps of school geometry and one formula (why the chances are 1, 1, 1/2, 1/6, 1/24 and why they are added up), the geometry behind 1/2 and 1/6 as sampled points in a square and a cube, and a table that puts each term 1/n! of the series and its running sum beside the measured share of runs that needed more than n sticks.
 - **Why is it not two?** Where the stacks actually end, and how long the stick that crosses the line is, measured against Wald's identity and the length-biased (inspection paradox) theory.
 - **The average takes its time.** The convergence chart lane by lane, and a histogram of the count with the exact probabilities marked on the bars.
 - **Move the target.** The exact expected count for every target from 0 to 10 m with simulated points on top: e^t up to one metre, a corner there, and then the straight line 2t + 2/3.
-- **A very slow way to compute e.** A Web Worker that does nothing but count sticks, with the estimate, its standard error and the number of correct digits, and two charts of the error: its size against the 1/√runs band, and its sign counted in standard errors, which explains the spikes in the first.
+- **A very slow way to compute e.** A Web Worker that does nothing but count sticks, with the estimate, its standard error and the number of correct digits, and a chart of the estimate wandering around e inside a band that narrows tenfold for every hundred times more runs.
 
 ![The lane-by-lane charts: running averages entering the funnel of two standard errors, with the histograms filling in below](docs/media/settle.gif)
 
@@ -34,19 +34,27 @@ $$N = \min\{\, n : S_n > t \,\}$$
 
 ### Why the answer is e
 
-Take a target of 1 m. The argument has three steps, and none of them needs more than counting.
+Take a target of 1 m. The argument needs nothing beyond school geometry.
 
 1. **Count the sticks one question at a time.** For each stick in turn, ask whether it gets laid at all. The first one always does. So does the second, because one stick is at most a metre and has not passed it. The third is laid only if the first two together are still under a metre, the fourth only if the first three are, and so on. The average number of sticks is these chances added up:
 
-   $$E[N] = 1 + 1 + P(\text{two fit}) + P(\text{three fit}) + \dots = \sum_{n \ge 0} P(S_n \le 1)$$
+   $$E[N] = 1 + 1 + P(\text{two fit}) + P(\text{three fit}) + \dots$$
 
-2. **The chance that $n$ sticks fit is one in $n!$.** Mark on the scale where each stick ends. The sticks fit under a metre exactly when those end marks are $n$ points between 0 and 1, in increasing order. Going from lengths to end marks is a shear, which changes no volumes, so the chance is the same as the chance that $n$ numbers picked at random between 0 and 1 happen to come out already sorted. They can come out in $n!$ orders, all equally likely, and one of those is sorted. Two numbers: 2 orders, chance 1/2 (in terms of lengths, the triangle under the diagonal of the unit square). Three: 6 orders, chance 1/6 (a corner pyramid of the unit cube). Four: 24 orders, chance 1/24, which can no longer be drawn but follows the same rule.
+2. **Two sticks fit half the time.** Draw the first length along one side of a unit square and the second along the other, so that every pair of sticks is a point in the square. The two fit under a metre when the point lies under the diagonal. That region is a triangle: half of base times height.
 
-   $$P(S_n \le 1) = \frac{1}{n!}$$
+   $$P(\text{two fit}) = \tfrac{1}{2} \times 1 \times 1 = \tfrac{1}{2}$$
 
-3. **Add them up.** The sum is the series for e:
+3. **Three sticks fit one time in six.** With a third length the square becomes a cube, and the three fit when the point lies in the corner cut off by the plane where the lengths add up to exactly one metre. That corner is a pyramid whose base is the triangle from before (area 1/2) and whose height is 1: a third of base times height.
 
-   $$E[N] = 1 + 1 + \frac{1}{2!} + \frac{1}{3!} + \frac{1}{4!} + \dots = e = 2.71828\ldots$$
+   $$P(\text{three fit}) = \tfrac{1}{3} \times \tfrac{1}{2} \times 1 = \tfrac{1}{6}$$
+
+4. **Every further stick divides once more.** A fourth stick needs a fourth dimension, which cannot be drawn, but the rule carries on: the corner in $n$ dimensions is $1/n$ of base times height. So four sticks fit with chance $\tfrac14 \times \tfrac16 = \tfrac1{24}$, five with $\tfrac15 \times \tfrac1{24} = \tfrac1{120}$, and $n$ sticks with
+
+   $$P(n \text{ fit}) = \frac{1}{2 \times 3 \times 4 \times \dots \times n} = \frac{1}{n!}$$
+
+Adding these up gives the series for e:
+
+$$E[N] = 1 + 1 + \frac{1}{2!} + \frac{1}{3!} + \frac{1}{4!} + \dots = e = 2.71828\ldots$$
 
 The partial sums are 1, 2, 2.5, 2.6667, 2.7083, 2.7167, 2.7181, 2.71825, 2.71828. The page shows them term by term next to what the runs give; from a million runs (`npm run measure`):
 

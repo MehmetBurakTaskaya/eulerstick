@@ -809,72 +809,11 @@ h1 {
 
 /* Proof */
 
-.argument {
-  display: grid;
-  gap: 1rem var(--gutter);
-  align-items: start;
-}
-
-@media (min-width: 64rem) {
-  .argument {
-    grid-template-columns: minmax(0, 44rem) minmax(0, 24rem);
-  }
-}
-
-.orders {
-  margin-top: 1.25rem;
-  padding: 0.75rem 1rem 1rem;
-  border-radius: 0.25rem;
-  background: var(--surface);
-}
-
-.orders svg {
-  display: block;
-  width: 100%;
-  max-width: 24rem;
-}
-
-.orders path {
-  stroke: var(--line);
-  stroke-width: 2;
-}
-
-.orders circle {
-  fill: var(--muted);
-}
-
-.orders text {
-  fill: var(--muted);
-  font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 700;
-  text-anchor: middle;
-}
-
-.orders .is-sorted path {
-  stroke: var(--accent);
-}
-
-.orders .is-sorted circle,
-.orders .is-sorted text {
-  fill: var(--accent);
-}
-
-.orders figcaption,
-.formula-note,
 .chart-note {
   max-width: 44rem;
   font-size: var(--small);
   line-height: 1.45;
   color: var(--muted);
-}
-
-.orders figcaption {
-  margin-top: 0.5rem;
-}
-
-.formula-note {
-  margin-bottom: 0.25rem;
 }
 
 .chart-note {
