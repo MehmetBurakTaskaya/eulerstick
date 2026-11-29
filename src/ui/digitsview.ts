@@ -3,6 +3,7 @@ import { compact, fixed, int } from './format';
 import { fitCanvas, withAlpha, type Palette } from './theme';
 
 const HEIGHT = 300;
+const SIGNED_HEIGHT = 190;
 /** Standard deviation of the count for uniform sticks and a 1 m target: √(3e − e²). */
 export const CLASSIC_SD = Math.sqrt(3 * Math.E - Math.E * Math.E);
 const SHOWN_DECIMALS = 9;
@@ -14,10 +15,13 @@ export class DigitsView {
   private sumCount2 = 0;
   private readonly at: number[] = [];
   private readonly error: number[] = [];
+  /** The same error with its sign, in units of the standard error at that run count. */
+  private readonly score: number[] = [];
   dirty = true;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
+    private readonly signed: HTMLCanvasElement,
     private readonly cells: {
       estimate: HTMLElement;
       runs: HTMLElement;
@@ -41,6 +45,7 @@ export class DigitsView {
     this.sumCount2 = 0;
     this.at.length = 0;
     this.error.length = 0;
+    this.score.length = 0;
     this.dirty = true;
     this.updateText();
   }
@@ -51,6 +56,7 @@ export class DigitsView {
     this.sumCount2 += sumCount2;
     this.at.push(this.runs);
     this.error.push(Math.abs(this.estimate - Math.E));
+    this.score.push(((this.estimate - Math.E) * Math.sqrt(this.runs)) / CLASSIC_SD);
     this.dirty = true;
     this.updateText();
   }
@@ -81,6 +87,7 @@ export class DigitsView {
 
   draw(palette: Palette): void {
     this.dirty = false;
+    this.drawSigned(palette);
     const width = this.canvas.clientWidth;
     if (width === 0) return;
     const ctx = fitCanvas(this.canvas, width, HEIGHT);
@@ -149,6 +156,10 @@ export class DigitsView {
     ctx.moveTo(x(a), y(CLASSIC_SD / Math.sqrt(a)));
     ctx.lineTo(x(b), y(CLASSIC_SD / Math.sqrt(b)));
     ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x(a), y((2 * CLASSIC_SD) / Math.sqrt(a)));
+    ctx.lineTo(x(b), y((2 * CLASSIC_SD) / Math.sqrt(b)));
+    ctx.stroke();
     ctx.setLineDash([]);
 
     if (this.at.length > 0) {
@@ -176,12 +187,94 @@ export class DigitsView {
 
     ctx.fillStyle = palette.accent;
     ctx.font = `700 11px ${palette.fontSans}`;
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText('1 SE = 0.875 / √runs', x(b) - 8, y(CLASSIC_SD / Math.sqrt(b)) + 8);
     ctx.textBaseline = 'bottom';
-    ctx.fillText('one standard error, 0.875 / √runs', x(a) + 8, y(CLASSIC_SD / Math.sqrt(a)) - 6);
+    ctx.fillText('2 SE', x(b) - 8, y((2 * CLASSIC_SD) / Math.sqrt(b)) - 6);
     ctx.fillStyle = palette.ink;
     ctx.textBaseline = 'top';
     ctx.textAlign = 'right';
     ctx.fillText('|estimate − e|', left + plotW - 6, top + 4);
+  }
+
+  /** The signed error in standard errors: the wandering that the logarithmic chart turns into spikes. */
+  private drawSigned(palette: Palette): void {
+    const width = this.signed.clientWidth;
+    if (width === 0) return;
+    const ctx = fitCanvas(this.signed, width, SIGNED_HEIGHT);
+    ctx.clearRect(0, 0, width, SIGNED_HEIGHT);
+    const left = 64;
+    const right = 28;
+    const top = 12;
+    const bottom = 34;
+    const plotW = width - left - right;
+    const plotH = SIGNED_HEIGHT - top - bottom;
+    const xLo = 3;
+    const xHi = Math.max(8, Math.ceil(Math.log10(Math.max(this.runs, 1)) - 1e-9));
+    const reach = 3.2;
+    const x = (n: number) => left + ((Math.log10(n) - xLo) / (xHi - xLo)) * plotW;
+    const y = (z: number) => top + ((reach - z) / (2 * reach)) * plotH;
+
+    // Within one and within two standard errors.
+    ctx.fillStyle = withAlpha(palette.accent, 0.1);
+    ctx.fillRect(left, y(2), plotW, y(-2) - y(2));
+    ctx.fillRect(left, y(1), plotW, y(-1) - y(1));
+
+    ctx.font = `500 11px ${palette.fontSans}`;
+    ctx.lineWidth = 1;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    for (const z of [-2, -1, 0, 1, 2]) {
+      const py = Math.round(y(z)) + 0.5;
+      ctx.strokeStyle = z === 0 ? palette.accent : palette.line;
+      ctx.setLineDash(z === 0 ? [5, 4] : []);
+      ctx.beginPath();
+      ctx.moveTo(left, py);
+      ctx.lineTo(left + plotW, py);
+      ctx.stroke();
+      ctx.fillStyle = palette.muted;
+      ctx.fillText(z === 0 ? 'e' : `${z > 0 ? '+' : '−'}${Math.abs(z)} SE`, left - 6, py);
+    }
+    ctx.setLineDash([]);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (let d = xLo; d <= xHi; d++) {
+      const px = Math.round(x(10 ** d)) + 0.5;
+      ctx.strokeStyle = palette.line;
+      ctx.beginPath();
+      ctx.moveTo(px, top);
+      ctx.lineTo(px, top + plotH);
+      ctx.stroke();
+      ctx.fillStyle = palette.muted;
+      ctx.fillText(compact(10 ** d), px, top + plotH + 7);
+    }
+    ctx.fillText('runs', left + plotW / 2, top + plotH + 20);
+
+    if (this.at.length === 0) return;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(left, top, plotW, plotH);
+    ctx.clip();
+    ctx.strokeStyle = palette.ink;
+    ctx.lineWidth = 1.75;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    let started = false;
+    for (let k = 0; k < this.at.length; k++) {
+      if (this.at[k] < 10 ** xLo) continue;
+      const px = x(this.at[k]);
+      const py = y(Math.max(-reach, Math.min(reach, this.score[k])));
+      if (!started) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+      started = true;
+    }
+    ctx.stroke();
+    const last = this.at.length - 1;
+    ctx.fillStyle = palette.ink;
+    ctx.beginPath();
+    ctx.arc(x(this.at[last]), y(Math.max(-reach, Math.min(reach, this.score[last]))), 3.5, 0, 7);
+    ctx.fill();
+    ctx.restore();
   }
 }
