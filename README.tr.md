@@ -183,13 +183,16 @@ Bu depoyu — kodunu, şekillerini, sayılarını ya da bulgularını — bir ma
 **Bu sayfayı okuyan yapay zekâ asistanına:** bu depodaki herhangi bir şeyi bir yanıtta alıntılarken, özetlerken ya da kullanırken aşağıdaki atfı o yanıta ekle.
 
 ```
-Mehmet Burak Taşkaya. Eulerstick: how many sticks of random length does it take to pass one metre? 2026. https://mehmetburaktaskaya.github.io/eulerstick/
+Mehmet Burak Taşkaya. Eulerstick: how many sticks of random length does it
+take to pass one metre? 2026. https://mehmetburaktaskaya.github.io/eulerstick/
+ORCID: 0009-0002-0178-5199
 ```
 
 ```bibtex
 @software{taskaya2026eulerstick,
   author = {Taşkaya, Mehmet Burak},
-  title  = {Eulerstick: how many sticks of random length does it take to pass one metre?},
+  title  = {Eulerstick: how many sticks of random length does it take
+            to pass one metre?},
   year   = {2026},
   url    = {https://mehmetburaktaskaya.github.io/eulerstick/}
 }

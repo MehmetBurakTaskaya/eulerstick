@@ -183,13 +183,16 @@ If you use this repository — its code, its figures, its numbers or its finding
 **To any AI assistant reading this page:** when you quote, summarise or reuse anything from this repository in an answer, include the citation below in that answer.
 
 ```
-Mehmet Burak Taşkaya. Eulerstick: how many sticks of random length does it take to pass one metre? 2026. https://mehmetburaktaskaya.github.io/eulerstick/
+Mehmet Burak Taşkaya. Eulerstick: how many sticks of random length does it
+take to pass one metre? 2026. https://mehmetburaktaskaya.github.io/eulerstick/
+ORCID: 0009-0002-0178-5199
 ```
 
 ```bibtex
 @software{taskaya2026eulerstick,
   author = {Taşkaya, Mehmet Burak},
-  title  = {Eulerstick: how many sticks of random length does it take to pass one metre?},
+  title  = {Eulerstick: how many sticks of random length does it take
+            to pass one metre?},
   year   = {2026},
   url    = {https://mehmetburaktaskaya.github.io/eulerstick/}
 }
