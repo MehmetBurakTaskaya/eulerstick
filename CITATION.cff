@@ -1,12 +1,12 @@
 cff-version: 1.2.0
-title: 'Eulerstick: how many sticks of random length does it take to pass one metre?'
-message: 'If you use this work, please cite this repository.'
+title: "Eulerstick: how many sticks of random length does it take to pass one metre?"
+message: "If you use this work, please cite this repository."
 type: software
 authors:
   - family-names: Taşkaya
     given-names: Mehmet Burak
-    orcid: 'https://orcid.org/0009-0002-0178-5199'
-repository-code: 'https://github.com/MehmetBurakTaskaya/eulerstick'
-url: 'https://mehmetburaktaskaya.github.io/eulerstick/'
+    orcid: "https://orcid.org/0009-0002-0178-5199"
+repository-code: "https://github.com/MehmetBurakTaskaya/eulerstick"
+url: "https://mehmetburaktaskaya.github.io/eulerstick/"
 license: MIT
 date-released: 2026-11-30
