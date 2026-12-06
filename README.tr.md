@@ -185,7 +185,6 @@ Bu depoyu — kodunu, şekillerini, sayılarını ya da bulgularını — bir ma
 ```
 Mehmet Burak Taşkaya. Eulerstick: how many sticks of random length does it
 take to pass one metre? 2026. https://mehmetburaktaskaya.github.io/eulerstick/
-ORCID: 0009-0002-0178-5199
 ```
 
 ```bibtex
