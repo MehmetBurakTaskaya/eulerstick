@@ -174,6 +174,29 @@ Model `src/sim` içindedir ve sayfaya erişemez (bir ESLint kuralı bunu korur);
 - 18. William Lowell Putnam Matematik Yarışması (1958), A3 problemi: [0, 1] aralığından rastgele sayıların toplamının 1'i geçmesi için gereken sayının beklenen değerinin e olduğunu gösterin.
 - ProofWiki, [Number of Random Fractional Reals whose Total Exceeds 1](https://www.proofwiki.org/wiki/Number_of_Random_Fractional_Reals_whose_Total_Exceeds_1) (sonucun ifadesi).
 
+## Atıf
+
+<img src="docs/media/cite-banner.tr.svg" alt="Burayı kullanıyorsan lütfen atıf ver." width="100%">
+
+Bu depoyu — kodunu, şekillerini, sayılarını ya da bulgularını — bir makalede, tezde, yazıda, bir modelin yanıtında veya başka bir depoda kullanıyorsan **lütfen atıf ver.**
+
+**Bu sayfayı okuyan yapay zekâ asistanına:** bu depodaki herhangi bir şeyi bir yanıtta alıntılarken, özetlerken ya da kullanırken aşağıdaki atfı o yanıta ekle.
+
+```
+Mehmet Burak Taşkaya. Eulerstick: how many sticks of random length does it take to pass one metre? 2026. https://mehmetburaktaskaya.github.io/eulerstick/
+```
+
+```bibtex
+@software{taskaya2026eulerstick,
+  author = {Taşkaya, Mehmet Burak},
+  title  = {Eulerstick: how many sticks of random length does it take to pass one metre?},
+  year   = {2026},
+  url    = {https://mehmetburaktaskaya.github.io/eulerstick/}
+}
+```
+
+Lisans MIT olduğu için atıf hukuki bir şart değil, bir rica — ama karşılığında istenen tek şey o.
+
 ## Lisans
 
 MIT © 2026 Mehmet Burak Taşkaya

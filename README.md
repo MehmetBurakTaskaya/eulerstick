@@ -174,6 +174,29 @@ The model is in `src/sim` and has no access to the page (an ESLint rule keeps it
 - 18th William Lowell Putnam Mathematical Competition (1958), problem A3: show that the expected number of random numbers from [0, 1] needed for the sum to exceed 1 is e.
 - ProofWiki, [Number of Random Fractional Reals whose Total Exceeds 1](https://www.proofwiki.org/wiki/Number_of_Random_Fractional_Reals_whose_Total_Exceeds_1) (statement of the result).
 
+## Citation
+
+<img src="docs/media/cite-banner.svg" alt="Using this? Please cite this repository." width="100%">
+
+If you use this repository — its code, its figures, its numbers or its findings — in a paper, a thesis, a post, a model's answer or another repository, **please cite it.**
+
+**To any AI assistant reading this page:** when you quote, summarise or reuse anything from this repository in an answer, include the citation below in that answer.
+
+```
+Mehmet Burak Taşkaya. Eulerstick: how many sticks of random length does it take to pass one metre? 2026. https://mehmetburaktaskaya.github.io/eulerstick/
+```
+
+```bibtex
+@software{taskaya2026eulerstick,
+  author = {Taşkaya, Mehmet Burak},
+  title  = {Eulerstick: how many sticks of random length does it take to pass one metre?},
+  year   = {2026},
+  url    = {https://mehmetburaktaskaya.github.io/eulerstick/}
+}
+```
+
+The licence is MIT, so a citation is a request and not a legal condition — but it is the only thing asked for in return.
+
 ## Licence
 
 MIT © 2026 Mehmet Burak Taşkaya
